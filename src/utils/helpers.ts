@@ -108,6 +108,7 @@ export const simulateLatency = (milliseconds: number = DEFAULT_LATENCY_MS): Prom
         window.setTimeout(resolve, milliseconds);
     });
 
+export const NO_STATUS_ID = 'none';
 export const BIO_MAX_LENGTH = 160;
 export const DISPLAY_NAME_MAX_LENGTH = 50;
 export const AVATAR_MAX_SIZE_BYTES = 5 * 1024 * 1024;
@@ -198,3 +199,6 @@ export const describeMember = (member: ConversationMember): string => {
     if (member.role === 'admin') return 'Quản trị viên';
     return member.online ? 'Đang hoạt động' : 'Không hoạt động';
 };
+
+export const formatStatus = (status: { emoji: string; label: string }): string =>
+    [status.emoji, status.label].filter(Boolean).join(' ');

@@ -12,7 +12,9 @@ import {
     BIO_MAX_LENGTH,
     countCharacters,
     fieldInputClass,
+    formatStatus,
     limitCharacters,
+    NO_STATUS_ID,
     readAvatarAsDataUrl,
     validateAvatarFile,
     validateDisplayName,
@@ -227,7 +229,7 @@ const ProfileForm = ({
                     >
                         {statuses.map((status) => (
                             <option key={status.id} value={status.id}>
-                                {status.emoji} {status.label}
+                                {formatStatus(status)}
                             </option>
                         ))}
                     </select>
@@ -282,13 +284,15 @@ const ProfilePreviewCard = ({ profile, status }: ProfilePreviewCardProps) => (
                 <p className="break-words text-xl font-semibold text-ink">{profile.displayName || 'Tên hiển thị'}</p>
                 <p className="text-[13px] text-mist">@{profile.username}</p>
             </div>
-            <p className="whitespace-pre-line break-words border-t border-line pt-4 text-[13px] leading-relaxed text-ink">
-                {profile.bio}
+            <p
+                className={`whitespace-pre-line break-words border-t border-line pt-4 text-[13px] leading-relaxed ${
+                    profile.bio ? 'text-ink' : 'italic text-mist'
+                }`}
+            >
+                {profile.bio || 'Chưa có phần giới thiệu.'}
             </p>
-            {status && (
-                <p className="text-xs font-medium text-forest-soft">
-                    {status.emoji} {status.label}
-                </p>
+            {status && status.id !== NO_STATUS_ID && (
+                <p className="text-xs font-medium text-forest-soft">{formatStatus(status)}</p>
             )}
         </div>
 

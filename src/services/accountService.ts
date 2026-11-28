@@ -1,4 +1,4 @@
-import { mockProfile, mockSettings, mockStatusOptions } from '../data/mockData';
+import { defaultProfile, defaultSettings, statusOptions } from '../data/defaultData';
 import type { AccountSettings, StatusOption, UpdateProfilePayload, UpdateSettingsPayload, UserProfile } from '../types';
 import { detectCurrentDevice, simulateLatency } from '../utils/helpers';
 import { resetChatSession } from './chatService';
@@ -12,12 +12,12 @@ export const PROFILE_UPDATED_EVENT = 'chat-app:profile-updated';
 
 const buildBaseProfile = (): UserProfile => {
     const username = window.localStorage.getItem(LOGGED_IN_USERNAME_KEY);
-    if (!username) return { ...mockProfile, avatarUrl: undefined };
-    return { ...mockProfile, id: username, displayName: username, username, avatarUrl: undefined };
+    if (!username) return { ...defaultProfile };
+    return { ...defaultProfile, id: username, displayName: username, username };
 };
 
 const getProfileStorageKey = (): string =>
-    `${PROFILE_STORAGE_PREFIX}${window.localStorage.getItem(LOGGED_IN_USERNAME_KEY) ?? mockProfile.id}`;
+    `${PROFILE_STORAGE_PREFIX}${window.localStorage.getItem(LOGGED_IN_USERNAME_KEY) ?? 'guest'}`;
 
 const readProfile = (): UserProfile => {
     const baseProfile = buildBaseProfile();
@@ -32,7 +32,7 @@ export const getCurrentUser = async (): Promise<UserProfile> => {
 
 export const getStatusOptions = async (): Promise<StatusOption[]> => {
     await simulateLatency(80);
-    return mockStatusOptions.map((option) => ({ ...option }));
+    return statusOptions.map((option) => ({ ...option }));
 };
 
 export const updateProfile = async (payload: UpdateProfilePayload): Promise<UserProfile> => {
@@ -63,7 +63,7 @@ const readStoredSettings = (): UpdateSettingsPayload => {
 };
 
 export const getStoredSettings = (): AccountSettings => ({
-    ...mockSettings,
+    ...defaultSettings,
     ...readStoredSettings(),
     activeDevices: [detectCurrentDevice()],
 });

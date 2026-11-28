@@ -1,14 +1,16 @@
 import type { AccountSettings, StatusOption, UserProfile } from '../types';
+import { NO_STATUS_ID } from '../utils/helpers';
 
-export const mockProfile: UserProfile = {
-    id: 'hoaian',
-    displayName: 'Nguyễn Hoài An',
-    username: 'hoaian',
-    bio: 'Thích những chuyến đi và những câu chuyện nhỏ. 🌿',
-    statusId: 'slow-day',
+export const defaultProfile: UserProfile = {
+    id: '',
+    displayName: '',
+    username: '',
+    bio: '',
+    statusId: NO_STATUS_ID,
 };
 
-export const mockStatusOptions: StatusOption[] = [
+export const statusOptions: StatusOption[] = [
+    { id: NO_STATUS_ID, emoji: '', label: 'Không đặt trạng thái' },
     { id: 'slow-day', emoji: '🌿', label: 'Đang tận hưởng một ngày chậm' },
     { id: 'working', emoji: '💻', label: 'Đang tập trung làm việc' },
     { id: 'coffee', emoji: '☕', label: 'Đang uống cà phê' },
@@ -16,7 +18,7 @@ export const mockStatusOptions: StatusOption[] = [
     { id: 'resting', emoji: '🌙', label: 'Đang nghỉ ngơi' },
 ];
 
-export const mockSettings: AccountSettings = {
+export const defaultSettings: AccountSettings = {
     desktopNotifications: false,
     messageSound: false,
     showActivityStatus: true,
