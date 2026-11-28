@@ -52,6 +52,7 @@ export default function GroupChat() {
                     onLeave={confirmLeave}
                     onCreateRoom={actions.createNewRoom}
                     onJoinRoom={actions.joinExistingRoom}
+                offline={offline}
                 />
                 <ChatWindow
                     status={conversation.status}

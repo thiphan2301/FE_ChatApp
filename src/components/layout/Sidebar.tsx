@@ -51,7 +51,7 @@ export const Sidebar: React.FC = () => {
     };
 
     return (
-        <aside className="ui-isolated flex h-full w-[84px] shrink-0 flex-col items-center justify-between rounded-[28px] bg-forest py-7 text-white">
+        <aside aria-label="Thanh bên" className="ui-isolated flex h-full w-[84px] shrink-0 flex-col items-center justify-between rounded-[28px] bg-forest py-7 text-white">
             <div className="flex flex-col items-center gap-8">
                 <button
                     type="button"

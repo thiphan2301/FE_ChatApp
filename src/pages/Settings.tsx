@@ -261,7 +261,7 @@ interface SettingsNavProps {
 }
 
 const SettingsNav = ({ user, activeSection, onSelect, onSignOut }: SettingsNavProps) => (
-    <aside className="flex h-full w-[264px] shrink-0 flex-col px-6 py-8 max-[1100px]:w-56">
+    <aside aria-label="Cài đặt" className="flex h-full w-[264px] shrink-0 flex-col px-6 py-8 max-[1100px]:w-56">
         <h2 className="text-xl font-semibold text-ink">Cài đặt</h2>
 
         <div className="mt-6 flex items-center gap-3">

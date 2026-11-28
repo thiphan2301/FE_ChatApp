@@ -94,9 +94,9 @@ const ConversationItem = ({
                     <div className="flex items-baseline justify-between gap-2">
                         <span className="truncate text-sm font-semibold text-ink">{conversation.name}</span>
                         <span
-                            className={`shrink-0 text-[11px] text-mist group-hover:invisible group-focus-within:invisible ${
-                                menuOpen ? 'invisible' : ''
-                            }`}
+                            className={`shrink-0 text-[11px] group-hover:invisible group-focus-within:invisible ${
+                                active ? 'text-slate' : 'text-mist'
+                            } ${menuOpen ? 'invisible' : ''}`}
                         >
                             {formatConversationTime(conversation.lastMessageAt)}
                         </span>
@@ -141,6 +141,7 @@ interface ConversationListProps {
     onLeave: (id: string) => void;
     onCreateRoom: (name: string) => Promise<void>;
     onJoinRoom: (name: string) => Promise<void>;
+    offline: boolean;
 }
 
 export const ConversationList = ({
@@ -152,6 +153,7 @@ export const ConversationList = ({
                                      onLeave,
                                      onCreateRoom,
                                      onJoinRoom,
+                                     offline,
                                  }: ConversationListProps) => {
     const [dialogOpen, setDialogOpen] = useState(false);
     const [query, setQuery] = useState('');
@@ -174,9 +176,9 @@ export const ConversationList = ({
     ];
 
     return (
-        <section aria-label="Tin nhắn" className="flex h-full w-80 shrink-0 flex-col">
+        <section aria-label="Danh sách phòng chat" className="flex h-full w-80 shrink-0 flex-col">
             <div className="flex items-center justify-between px-6 pb-4 pt-6">
-                <h2 className="text-xl font-semibold text-ink">Tin nhắn</h2>
+                <h1 className="text-xl font-semibold text-ink">Nhóm chat</h1>
                 <IconButton
                     icon="fa-regular fa-pen-to-square"
                     label="Tạo hoặc tham gia phòng"
@@ -232,8 +234,11 @@ export const ConversationList = ({
             </ul>
 
             <p className="flex items-center gap-2 px-6 py-4 text-[11px] text-mist">
-                <i className="fa-solid fa-check-double" aria-hidden="true"></i>
-                Mọi tin nhắn đã được đồng bộ
+                <i
+                    className={offline ? 'fa-solid fa-circle-notch fa-spin' : 'fa-solid fa-check-double'}
+                    aria-hidden="true"
+                ></i>
+                {offline ? 'Đang chờ kết nối để đồng bộ...' : 'Mọi tin nhắn đã được đồng bộ'}
             </p>
 
             {dialogOpen && (
