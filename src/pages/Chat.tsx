@@ -678,6 +678,7 @@ export default function Chat() {
                                 </button>
                                 <button
                                     type="submit"
+                                    aria-label="Gửi tin nhắn"
                                     disabled={uploadingImage}
                                     className="w-8 h-8 rounded-full bg-[#1C3A32] text-white flex items-center justify-center hover:bg-[#152c25] disabled:opacity-50 transition cursor-pointer shrink-0"
                                 >

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { UserAvatar } from '../common/UserAvatar';
 import { useCurrentUser } from '../../hooks/useAsyncData';
@@ -14,12 +14,34 @@ const menuItems = [
 
 const settingsItem = { id: 'settings', path: '/settings', label: 'Cài đặt', iconClass: 'fa-solid fa-sliders' };
 
+const APP_NAME = 'ChatApp';
+const PAGE_TITLES: Record<string, string> = {
+    ...Object.fromEntries([...menuItems, settingsItem].map((item) => [item.path, item.label])),
+    '/profile': 'Hồ sơ',
+};
+
+const usePageTitle = (pathname: string, unreadTotal: number) => {
+    useEffect(() => {
+        const initialTitle = document.title;
+        return () => {
+            document.title = initialTitle;
+        };
+    }, []);
+
+    useEffect(() => {
+        const pageTitle = PAGE_TITLES[pathname];
+        const unreadPrefix = unreadTotal > 0 ? `(${unreadTotal}) ` : '';
+        document.title = pageTitle ? `${unreadPrefix}${pageTitle} · ${APP_NAME}` : APP_NAME;
+    }, [pathname, unreadTotal]);
+};
+
 export const Sidebar: React.FC = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const currentUser = useCurrentUser(location.pathname);
     const unreadTotal = useUnreadTotal();
     useChatRealtime();
+    usePageTitle(location.pathname, unreadTotal);
 
     const renderItem = (item: typeof settingsItem) => {
         const isActive = location.pathname === item.path;
@@ -51,7 +73,7 @@ export const Sidebar: React.FC = () => {
     };
 
     return (
-        <aside className="ui-isolated flex h-full w-[84px] shrink-0 flex-col items-center justify-between rounded-[28px] bg-forest py-7 text-white">
+        <aside aria-label="Thanh bên" className="ui-isolated flex h-full w-[84px] shrink-0 flex-col items-center justify-between rounded-[28px] bg-forest py-7 text-white">
             <div className="flex flex-col items-center gap-8">
                 <button
                     type="button"

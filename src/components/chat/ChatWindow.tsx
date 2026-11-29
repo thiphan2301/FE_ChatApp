@@ -337,7 +337,7 @@ const ConversationPane = ({
     const matchIds = useMemo(
         () =>
             conversation.messages
-                .filter((message) => message.kind === 'user' && findMatchRanges(message.text, query).length > 0)
+                .filter((message) => findMatchRanges(message.text, query).length > 0)
                 .map((message) => message.id),
         [conversation.messages, query],
     );

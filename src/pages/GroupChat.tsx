@@ -52,6 +52,7 @@ export default function GroupChat() {
                     onLeave={confirmLeave}
                     onCreateRoom={actions.createNewRoom}
                     onJoinRoom={actions.joinExistingRoom}
+                offline={offline}
                 />
                 <ChatWindow
                     status={conversation.status}
@@ -90,12 +91,7 @@ export default function GroupChat() {
             {forwardMessageTarget && (
                 <ForwardDialog
                     previewText={forwardMessageTarget.text}
-                    previewImageUrl={
-                        forwardMessageTarget.imageUrl ??
-                        (forwardMessageTarget.attachment?.mimeType.startsWith('image/')
-                            ? forwardMessageTarget.attachment.url
-                            : undefined)
-                    }
+                    previewImageUrl={forwardMessageTarget.imageUrl}
                     initialTargets={summaries.items.map((item) => ({
                         id: item.id,
                         name: item.name,

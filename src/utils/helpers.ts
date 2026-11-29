@@ -1,18 +1,5 @@
 import type { ActiveDevice, ConversationMember } from '../types';
 
-const UNITS = ['B', 'KB', 'MB', 'GB'];
-
-export const formatFileSize = (bytes: number): string => {
-    let value = bytes;
-    let unitIndex = 0;
-    while (value >= 1024 && unitIndex < UNITS.length - 1) {
-        value /= 1024;
-        unitIndex += 1;
-    }
-    const rounded = unitIndex === 0 ? String(value) : value.toFixed(1).replace('.', ',');
-    return `${rounded} ${UNITS[unitIndex]}`;
-};
-
 export const normalizeText = (text: string): string =>
     text
         .normalize('NFD')
@@ -61,21 +48,8 @@ export const formatDayLabel = (iso: string, now: Date = new Date()): string => {
     return `${WEEKDAYS[date.getDay()]}, ${dayAndMonth}`;
 };
 
-export const formatSharedDay = (iso: string, now: Date = new Date()): string => {
-    const date = parseDateTime(iso);
-    const difference = dayDifference(date, now);
-    if (difference === 0) return 'Hôm nay';
-    if (difference === 1) return 'Hôm qua';
-    return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}`;
-};
-
 export const isSameDay = (firstIso: string, secondIso: string): boolean =>
     startOfDay(parseDateTime(firstIso)) === startOfDay(parseDateTime(secondIso));
-
-export const getFileExtension = (fileName: string): string => {
-    const dotIndex = fileName.lastIndexOf('.');
-    return dotIndex === -1 ? 'FILE' : fileName.slice(dotIndex + 1).toUpperCase();
-};
 
 export const countCharacters = (text: string): number => Array.from(text).length;
 
@@ -108,6 +82,7 @@ export const simulateLatency = (milliseconds: number = DEFAULT_LATENCY_MS): Prom
         window.setTimeout(resolve, milliseconds);
     });
 
+export const NO_STATUS_ID = 'none';
 export const BIO_MAX_LENGTH = 160;
 export const DISPLAY_NAME_MAX_LENGTH = 50;
 export const AVATAR_MAX_SIZE_BYTES = 5 * 1024 * 1024;
@@ -197,4 +172,12 @@ export const findMatchRanges = (text: string, query: string): Array<[number, num
 export const describeMember = (member: ConversationMember): string => {
     if (member.role === 'admin') return 'Quản trị viên';
     return member.online ? 'Đang hoạt động' : 'Không hoạt động';
+};
+
+export const formatStatus = (status: { emoji: string; label: string }): string =>
+    [status.emoji, status.label].filter(Boolean).join(' ');
+
+export const formatDateTime = (iso: string): string => {
+    const date = parseDateTime(iso);
+    return `${formatTime(iso)} · ${date.getDate()} tháng ${date.getMonth() + 1}, ${date.getFullYear()}`;
 };

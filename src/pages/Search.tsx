@@ -135,7 +135,7 @@ export default function Search() {
     };
 
     return (
-        <main className="search-container">
+        <section className="search-container">
             <section className="search-main">
                 <h1 className="search-title">Tìm người dùng</h1>
                 <p className="search-subtitle">
@@ -206,6 +206,6 @@ export default function Search() {
                 </div>
 
             </section>
-        </main>
+        </section>
     );
 }
