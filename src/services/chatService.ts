@@ -168,16 +168,13 @@ let localMessageCounter = 0;
 const toUserMessage = (raw: RawRoomMessage): UserMessage => {
     const decoded = decodeMessagePayload(raw.mes);
     return {
-        kind: 'user',
         id: raw.id === undefined ? `local-${Date.now()}-${(localMessageCounter += 1)}` : String(raw.id),
         senderId: raw.name,
         text: decoded.text,
         sentAt: raw.createAt ?? new Date().toISOString(),
-        reactions: [],
         replyTo: decoded.replyTo,
         forwardedFrom: decoded.forwardedFrom,
         imageUrl: decoded.imageUrl,
-        seenByIds: [],
     };
 };
 
@@ -265,7 +262,6 @@ export const getConversation = async (roomId: string): Promise<Conversation> => 
         messages,
         hasMoreMessages: (room.chatMess ?? []).length >= MESSAGE_PAGE_SIZE,
         sharedPhotos: extractSharedPhotos(messages),
-        sharedFiles: [],
     };
 };
 

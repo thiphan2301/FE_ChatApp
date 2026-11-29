@@ -1,56 +1,26 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { UserAvatar } from '../common/UserAvatar';
 import type { Conversation, ConversationMember, UserMessage } from '../../types';
 import {
     findMatchRanges,
+    formatDateTime,
     formatDayLabel,
-    formatFileSize,
     formatTime,
-    getFileExtension,
     isSameDay,
+    parseDateTime,
 } from '../../utils/helpers';
 import { ImagePreviewModal } from './ImagePreviewModal';
 import { ReplyQuote } from './ReplyParts';
 
-const SEEN_AVATAR_LIMIT = 2;
+const GROUP_WINDOW_MS = 5 * 60 * 1000;
 const COPIED_FEEDBACK_MS = 1500;
 const NEAR_BOTTOM_PX = 80;
-
-interface FileAttachmentProps {
-    fileName: string;
-    subtitle: string;
-    downloadUrl: string;
-    bordered?: boolean;
-}
-
-export const FileAttachment = ({ fileName, subtitle, downloadUrl, bordered = false }: FileAttachmentProps) => (
-    <div
-        className={`flex items-center gap-3 rounded-xl bg-white p-2.5 ${bordered ? 'border border-line' : ''}`}
-    >
-    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-sage text-forest-soft">
-      <i className="fa-regular fa-file-lines" aria-hidden="true"></i>
-    </span>
-        <div className="min-w-0 flex-1">
-            <p className="truncate text-[13px] font-semibold text-ink">{fileName}</p>
-            <p className="text-[11px] text-mist">{subtitle}</p>
-        </div>
-        <a
-            href={downloadUrl}
-            download={fileName}
-            aria-label={`Tải ${fileName}`}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate transition hover:bg-sage hover:text-forest-soft"
-        >
-            <i className="fa-solid fa-download text-sm" aria-hidden="true"></i>
-        </a>
-    </div>
-);
 
 interface MessageBubbleProps {
     message: UserMessage;
     sender?: ConversationMember;
     isOwn: boolean;
-    seenBy: ConversationMember[];
+    grouped: boolean;
     highlightQuery: string;
     isActiveMatch: boolean;
     isJumpHighlighted: boolean;
@@ -60,22 +30,6 @@ interface MessageBubbleProps {
     onPreviewImage: (url: string, caption?: string) => void;
     onJumpToMessage: (messageId: string) => void;
 }
-
-const SeenBy = ({ members }: { members: ConversationMember[] }) => {
-    const remaining = members.length - SEEN_AVATAR_LIMIT;
-    return (
-        <div className="flex items-center gap-1.5 text-[11px] text-mist">
-      <span className="flex -space-x-1">
-        {members.slice(0, SEEN_AVATAR_LIMIT).map((member) => (
-            <span key={member.id} className="rounded-full ring-2 ring-white">
-            <UserAvatar name={member.name} imageUrl={member.avatarUrl} size="xs" />
-          </span>
-        ))}
-      </span>
-            <span>{remaining > 0 ? `+${remaining} đã xem` : 'đã xem'}</span>
-        </div>
-    );
-};
 
 const HighlightedText = ({ text, query }: { text: string; query: string }) => {
     const ranges = findMatchRanges(text, query);
@@ -132,7 +86,7 @@ const MessageBubble = ({
                            message,
                            sender,
                            isOwn,
-                           seenBy,
+                           grouped,
                            highlightQuery,
                            isActiveMatch,
                            isJumpHighlighted,
@@ -142,8 +96,11 @@ const MessageBubble = ({
                            onPreviewImage,
                            onJumpToMessage,
                        }: MessageBubbleProps) => (
-    <div data-message-id={message.id} className={`flex flex-col gap-1.5 ${isOwn ? 'items-end' : 'items-start'}`}>
-        {!isOwn && (
+    <div
+        data-message-id={message.id}
+        className={`flex flex-col gap-1.5 ${isOwn ? 'items-end' : 'items-start'} ${grouped ? '-mt-3' : ''}`}
+    >
+        {!isOwn && !grouped && (
             <p className="text-xs text-mist">
                 {onSelectSender ? (
                     <button
@@ -161,6 +118,7 @@ const MessageBubble = ({
         )}
         <div className={`group/bubble flex max-w-[75%] items-center gap-1 ${isOwn ? 'flex-row-reverse' : ''}`}>
             <div
+                title={formatDateTime(message.sentAt)}
                 className={`flex min-w-0 flex-col gap-2.5 rounded-2xl px-4 py-3 text-sm leading-relaxed text-ink transition ${
                     isOwn ? 'bg-sage' : 'bg-bubble'
                 } ${isActiveMatch ? 'ring-2 ring-yellow-400' : isJumpHighlighted ? 'ring-2 ring-forest-soft' : ''}`}
@@ -187,13 +145,6 @@ const MessageBubble = ({
                     <p className="whitespace-pre-line break-words">
                         <HighlightedText text={message.text} query={highlightQuery} />
                     </p>
-                )}
-                {message.attachment && (
-                    <FileAttachment
-                        fileName={message.attachment.fileName}
-                        subtitle={`${getFileExtension(message.attachment.fileName)} · ${formatFileSize(message.attachment.sizeBytes)}`}
-                        downloadUrl={message.attachment.url}
-                    />
                 )}
             </div>
             <div className={`flex shrink-0 items-center gap-0.5 ${isOwn ? 'flex-row-reverse' : ''}`}>
@@ -222,16 +173,6 @@ const MessageBubble = ({
                 {message.text && <CopyMessageButton text={message.text} />}
             </div>
         </div>
-        {message.reactions.length > 0 && (
-            <ul className="flex gap-1.5">
-                {message.reactions.map((reaction) => (
-                    <li key={reaction.emoji} className="rounded-full bg-paper px-2.5 py-1 text-xs text-slate">
-                        {reaction.emoji} {reaction.count}
-                    </li>
-                ))}
-            </ul>
-        )}
-        {isOwn && seenBy.length > 0 && <SeenBy members={seenBy} />}
     </div>
 );
 
@@ -281,7 +222,7 @@ export const MessageList = ({
     const firstMessageId = messages[0]?.id;
     const lastMessage = messages[messages.length - 1];
     const lastMessageId = lastMessage?.id;
-    const lastIsMine = lastMessage?.kind === 'user' && lastMessage.senderId === currentUserId;
+    const lastIsMine = lastMessage?.senderId === currentUserId;
 
     const [atBottom, setAtBottom] = useState(true);
     const [seenLastId, setSeenLastId] = useState<string | null | undefined>(() => {
@@ -382,33 +323,33 @@ export const MessageList = ({
                     <p className="m-auto text-center text-sm text-mist">Chưa có tin nhắn nào. Hãy gửi lời chào đầu tiên!</p>
                 )}
                 {messages.map((message, index) => {
-                    const startsNewDay = index === 0 || !isSameDay(messages[index - 1].sentAt, message.sentAt);
-                    const sender =
-                        message.kind === 'user' ? members.find((member) => member.id === message.senderId) : undefined;
+                    const previous = messages[index - 1];
+                    const startsNewDay = index === 0 || !isSameDay(previous.sentAt, message.sentAt);
+                    const startsUnread = message.id === firstUnreadMessageId;
+                    const grouped =
+                        !startsNewDay &&
+                        !startsUnread &&
+                        previous.senderId === message.senderId &&
+                        parseDateTime(message.sentAt).getTime() - parseDateTime(previous.sentAt).getTime() < GROUP_WINDOW_MS;
+                    const sender = members.find((member) => member.id === message.senderId);
                     return (
                         <Fragment key={message.id}>
                             {startsNewDay && <DayDivider label={formatDayLabel(message.sentAt)} />}
-                            {message.id === firstUnreadMessageId && <UnreadDivider />}
-                            {message.kind === 'system' ? (
-                                <p className="text-center text-xs text-mist">
-                                    {message.text} · {formatTime(message.sentAt)}
-                                </p>
-                            ) : (
-                                <MessageBubble
-                                    message={message}
-                                    sender={sender}
-                                    onSelectSender={sender ? () => onSelectMember(sender) : undefined}
-                                    isOwn={message.senderId === currentUserId}
-                                    seenBy={members.filter((member) => message.seenByIds.includes(member.id))}
-                                    highlightQuery={highlightQuery}
-                                    isActiveMatch={message.id === activeMatchId}
-                                    isJumpHighlighted={message.id === jumpHighlightId}
-                                    onReply={onReply}
-                                    onForward={onForward}
-                                    onPreviewImage={(url, caption) => setPreviewImage({ url, caption })}
-                                    onJumpToMessage={jumpToMessage}
-                                />
-                            )}
+                            {startsUnread && <UnreadDivider />}
+                            <MessageBubble
+                                message={message}
+                                sender={sender}
+                                grouped={grouped}
+                                onSelectSender={sender ? () => onSelectMember(sender) : undefined}
+                                isOwn={message.senderId === currentUserId}
+                                highlightQuery={highlightQuery}
+                                isActiveMatch={message.id === activeMatchId}
+                                isJumpHighlighted={message.id === jumpHighlightId}
+                                onReply={onReply}
+                                onForward={onForward}
+                                onPreviewImage={(url, caption) => setPreviewImage({ url, caption })}
+                                onJumpToMessage={jumpToMessage}
+                            />
                         </Fragment>
                     );
                 })}

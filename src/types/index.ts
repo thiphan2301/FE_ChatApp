@@ -23,27 +23,10 @@ export interface ConversationMember {
     online: boolean;
 }
 
-export interface Attachment {
-    id: string;
-    fileName: string;
-    sizeBytes: number;
-    mimeType: string;
-    url: string;
-}
-
-export interface SharedFile extends Attachment {
-    sharedAt: string;
-}
-
 export interface SharedPhoto {
     id: string;
     url: string;
     alt: string;
-}
-
-export interface Reaction {
-    emoji: string;
-    count: number;
 }
 
 export interface ReplyReference {
@@ -65,27 +48,14 @@ export interface ForwardTarget {
 }
 
 export interface UserMessage {
-    kind: 'user';
     id: string;
     senderId: string;
     text: string;
     sentAt: string;
-    reactions: Reaction[];
-    attachment?: Attachment;
     replyTo?: ReplyReference;
     forwardedFrom?: string;
     imageUrl?: string;
-    seenByIds: string[];
 }
-
-export interface SystemMessage {
-    kind: 'system';
-    id: string;
-    text: string;
-    sentAt: string;
-}
-
-export type Message = UserMessage | SystemMessage;
 
 export interface Conversation {
     id: string;
@@ -96,11 +66,10 @@ export interface Conversation {
     muted: boolean;
     currentUserId: string;
     members: ConversationMember[];
-    messages: Message[];
+    messages: UserMessage[];
     hasMoreMessages: boolean;
     firstUnreadMessageId?: string;
     sharedPhotos: SharedPhoto[];
-    sharedFiles: SharedFile[];
 }
 
 export type ChatEvent =

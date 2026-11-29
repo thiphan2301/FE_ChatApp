@@ -23,7 +23,6 @@ import type {
     Conversation,
     ConversationSummary,
     ForwardTarget,
-    Message,
     SendMessageOptions,
     SharedPhoto,
     UserMessage,
@@ -51,7 +50,7 @@ const sortByRecent = (items: ConversationSummary[]): ConversationSummary[] =>
             parseDateTime(second.lastMessageAt).getTime() - parseDateTime(first.lastMessageAt).getTime(),
     );
 
-const findFirstUnreadId = (messages: Message[], unreadCount: number): string | undefined =>
+const findFirstUnreadId = (messages: UserMessage[], unreadCount: number): string | undefined =>
     unreadCount > 0 ? messages[Math.max(messages.length - unreadCount, 0)]?.id : undefined;
 
 const toPreview = (message: UserMessage, fromMe: boolean): string => {
