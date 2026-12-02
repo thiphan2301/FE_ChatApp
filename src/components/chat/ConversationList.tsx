@@ -16,7 +16,7 @@ interface MenuEntry {
 const ConversationMenu = ({ entries, onClose }: { entries: MenuEntry[]; onClose: () => void }) => (
     <ul
         role="menu"
-        className="absolute right-3 top-12 z-20 w-52 rounded-xl border border-line bg-white py-1.5 shadow-lg"
+        className="absolute right-3 top-12 z-20 w-52 rounded-xl border border-line bg-surface py-1.5 shadow-lg"
     >
         {entries.map((entry, index) => (
             <li
@@ -86,7 +86,7 @@ const ConversationItem = ({
                     onSelect();
                 }}
                 className={`flex w-full items-start gap-3 rounded-2xl p-3 text-left transition ${
-                    active ? 'bg-sage' : 'hover:bg-white'
+                    active ? 'bg-sage' : 'hover:bg-surface'
                 }`}
             >
                 <UserAvatar name={conversation.name} imageUrl={conversation.avatarUrl} online={conversation.online} />
@@ -187,7 +187,7 @@ export const ConversationList = ({
             </div>
 
             <div className="px-4">
-                <label className="flex items-center gap-2 rounded-xl border border-line bg-white px-3 py-2.5 text-sm text-mist focus-within:border-forest-soft">
+                <label className="flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2.5 text-sm text-mist focus-within:border-forest-soft">
                     <i className="fa-solid fa-magnifying-glass text-xs" aria-hidden="true"></i>
                     <input
                         type="search"

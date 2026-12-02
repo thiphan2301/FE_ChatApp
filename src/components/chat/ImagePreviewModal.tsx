@@ -65,7 +65,7 @@ export const ImageDraftBanner = ({ imageUrl, onRemove }: ImageDraftBannerProps) 
             type="button"
             onClick={onRemove}
             aria-label="Bỏ ảnh đính kèm"
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate transition hover:bg-white hover:text-ink"
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate transition hover:bg-surface hover:text-ink"
         >
             <i className="fa-solid fa-xmark text-xs" aria-hidden="true"></i>
         </button>

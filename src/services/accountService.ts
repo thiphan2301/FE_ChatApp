@@ -2,6 +2,7 @@ import { defaultProfile, defaultSettings, statusOptions } from '../data/defaultD
 import type { AccountSettings, StatusOption, UpdateProfilePayload, UpdateSettingsPayload, UserProfile } from '../types';
 import { detectCurrentDevice, simulateLatency } from '../utils/helpers';
 import { resetChatSession } from './chatService';
+import { applyTheme } from './themeService';
 import { wsService } from './websocketService';
 
 const LOGGED_IN_USERNAME_KEY = 'username';
@@ -77,6 +78,7 @@ export const updateSettings = async (payload: UpdateSettingsPayload): Promise<Ac
     await simulateLatency(60);
     const next = { ...getStoredSettings(), ...payload };
     window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(pickUserSettings(next)));
+    if (payload.theme) applyTheme(next.theme);
     return next;
 };
 

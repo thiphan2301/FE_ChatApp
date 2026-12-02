@@ -454,43 +454,44 @@ export default function Chat() {
         .filter(({ text }) => normalizeText(text).includes(normalizedMessageSearchQuery));
 
     return (
-        <div className="flex flex-1 h-full bg-[#F4F4F0]">
+        <div className="ui-isolated flex flex-1 h-full bg-cream text-ink">
             {/* Col 1: Danh sách tin nhắn */}
-            <div className="w-80 bg-white border-r border-gray-200 flex flex-col h-full shrink-0">
-                <div className="p-4 flex items-center justify-between border-b border-gray-100">
-                    <h2 className="text-xl font-bold text-gray-800">Tin nhắn</h2>
+            <div className="w-80 bg-surface border-r border-line flex flex-col h-full shrink-0">
+                <div className="p-4 flex items-center justify-between border-b border-line">
+                    <h2 className="text-xl font-bold text-ink">Tin nhắn</h2>
                 </div>
 
                 <div className="p-3">
-                    <div className="flex items-center bg-[#F4F4F0] px-3 py-2 rounded-xl text-sm text-gray-500">
-                        <i className="fa-solid fa-magnifying-glass mr-2 text-gray-400"></i>
+                    <div className="flex items-center bg-paper border border-line px-3 py-2 rounded-xl text-sm text-slate focus-within:border-forest-soft">
+                        <i className="fa-solid fa-magnifying-glass mr-2 text-mist"></i>
                         <input
                             type="search"
                             value={searchQuery}
                             onChange={(event) => setSearchQuery(event.target.value)}
                             placeholder="Tìm theo tên người dùng"
                             aria-label="Tìm cuộc trò chuyện theo tên người dùng"
-                            className="bg-transparent border-none outline-none w-full text-xs"
+                            className="bg-transparent border-none outline-none w-full text-xs text-ink placeholder:text-mist"
                         />
                     </div>
                 </div>
 
-                <div className="flex-1 overflow-y-auto divide-y divide-gray-50">
+                <div className="flex-1 overflow-y-auto divide-y divide-line">
                     {filteredChatList.map((chat, idx) => {
                         const isActive = selectedChat?.name === chat.name;
                         return (
                             <div
                                 key={`${chat.type}-${chat.name}-${idx}`}
                                 onClick={() => handleSelectChat(chat)}
-                                className={`relative p-3 ${chat.type === 0 ? 'pr-12' : ''} flex items-center gap-3 cursor-pointer transition ${isActive ? 'bg-[#EBF2EE]' : 'hover:bg-gray-50'
-                                    }`}
+                                className={`relative p-3 ${chat.type === 0 ? 'pr-12' : ''} flex items-center gap-3 cursor-pointer transition ${
+                                    isActive ? 'bg-sage' : 'hover:bg-paper'
+                                }`}
                             >
                                 <UserAvatar name={chat.name} online={onlineUsers[chat.name] ?? false} size="md" />
 
                                 <div className="flex-1 min-w-0 grid grid-cols-[1fr_auto] gap-x-2 items-center text-left">
-                                    <h4 className="text-sm font-semibold text-gray-800 truncate">{chat.name}</h4>
-                                    <span className="text-[10px] text-gray-400 shrink-0">{chat.actionTime || ''}</span>
-                                    <p className="text-xs text-gray-500 truncate col-span-2 mt-0.5">
+                                    <h4 className="text-sm font-semibold text-ink truncate">{chat.name}</h4>
+                                    <span className="text-[10px] text-mist shrink-0">{chat.actionTime || ''}</span>
+                                    <p className="text-xs text-slate truncate col-span-2 mt-0.5">
                                         {chat.type === 1 ? 'Phòng chat nhóm' : 'Trò chuyện cá nhân'}
                                     </p>
                                 </div>
@@ -506,14 +507,14 @@ export default function Chat() {
                                                     current === chat.name ? null : chat.name,
                                                 );
                                             }}
-                                            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-gray-500 hover:bg-gray-100"
+                                            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate hover:bg-paper"
                                         >
                                             <i className="fa-solid fa-ellipsis" aria-hidden="true"></i>
                                         </button>
                                         {openMenuFor === chat.name && (
                                             <div
                                                 role="menu"
-                                                className="absolute right-2 top-12 z-10 rounded-lg border border-gray-200 bg-white py-1 shadow-lg"
+                                                className="absolute right-2 top-12 z-10 rounded-lg border border-line bg-surface py-1 shadow-lg"
                                             >
                                                 <button
                                                     type="button"
@@ -522,7 +523,7 @@ export default function Chat() {
                                                         event.stopPropagation();
                                                         handleHideChat(chat);
                                                     }}
-                                                    className="whitespace-nowrap px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100"
+                                                    className="block w-full whitespace-nowrap px-4 py-2 text-left text-sm text-ink hover:bg-paper"
                                                 >
                                                     Xóa khỏi danh sách
                                                 </button>
@@ -534,7 +535,7 @@ export default function Chat() {
                         );
                     })}
                     {filteredChatList.length === 0 && (
-                        <p className="p-4 text-center text-xs text-gray-500">
+                        <p className="p-4 text-center text-xs text-mist">
                             {chatList.length === 0
                                 ? 'Chưa có cuộc trò chuyện nào.'
                                 : 'Không tìm thấy tên người dùng phù hợp.'}
@@ -544,21 +545,21 @@ export default function Chat() {
             </div>
 
             {/* Col 2: Khung chat chi tiết */}
-            <div className="flex-1 flex flex-col h-full bg-[#FCFBFA]">
+            <div className="flex-1 flex flex-col h-full bg-paper">
                 {selectedChat ? (
                     <>
-                        <div className="px-6 py-3.5 bg-white border-b border-gray-200 flex items-center justify-between shrink-0">
+                        <div className="px-6 py-3.5 bg-surface border-b border-line flex items-center justify-between shrink-0">
                             <div className="flex items-center gap-3">
                                 <UserAvatar name={selectedChat.name} online={onlineUsers[selectedChat.name] ?? false} size="sm" />
                                 <div>
-                                    <h3 className="text-sm font-bold text-gray-800">{selectedChat.name}</h3>
-                                    <p className={`text-[11px] font-medium ${onlineUsers[selectedChat.name] ? 'text-emerald-600' : 'text-gray-400'}`}>
+                                    <h3 className="text-sm font-bold text-ink">{selectedChat.name}</h3>
+                                    <p className={`text-[11px] font-medium ${onlineUsers[selectedChat.name] ? 'text-emerald-600 dark:text-emerald-400' : 'text-mist'}`}>
                                         {onlineUsers[selectedChat.name] ? 'Đang hoạt động' : 'Ngoại tuyến'}
                                     </p>
                                 </div>
                             </div>
 
-                            <div className="flex items-center gap-4 text-gray-400 text-sm">
+                            <div className="flex items-center gap-4 text-mist text-sm">
                                 <button
                                     type="button"
                                     aria-label={messageSearchOpen ? 'Đóng tìm kiếm hội thoại' : 'Tìm trong hội thoại'}
@@ -571,7 +572,7 @@ export default function Chat() {
                                             setMessageSearchOpen(true);
                                         }
                                     }}
-                                    className="hover:text-gray-700 cursor-pointer"
+                                    className="hover:text-ink cursor-pointer"
                                 >
                                     <i className="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                                 </button>
@@ -579,8 +580,8 @@ export default function Chat() {
                         </div>
 
                         {messageSearchOpen && (
-                            <div className="flex items-center gap-2 border-b border-gray-200 bg-white px-6 py-3">
-                                <i className="fa-solid fa-magnifying-glass text-xs text-gray-400" aria-hidden="true"></i>
+                            <div className="flex items-center gap-2 border-b border-line bg-surface px-6 py-3">
+                                <i className="fa-solid fa-magnifying-glass text-xs text-mist" aria-hidden="true"></i>
                                 <input
                                     type="search"
                                     value={messageSearchQuery}
@@ -588,7 +589,7 @@ export default function Chat() {
                                     placeholder="Tìm trong hội thoại"
                                     aria-label="Tìm nội dung tin nhắn"
                                     autoFocus
-                                    className="min-w-0 flex-1 bg-transparent text-sm text-gray-700 outline-none placeholder:text-gray-400"
+                                    className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-mist"
                                 />
                                 <button
                                     type="button"
@@ -597,7 +598,7 @@ export default function Chat() {
                                         setMessageSearchOpen(false);
                                         setMessageSearchQuery('');
                                     }}
-                                    className="text-gray-400 hover:text-gray-700"
+                                    className="text-mist hover:text-ink"
                                 >
                                     <i className="fa-solid fa-xmark" aria-hidden="true"></i>
                                 </button>
@@ -609,7 +610,7 @@ export default function Chat() {
                                 <div className="flex justify-center mb-4">
                                     <button
                                         onClick={handleLoadMore}
-                                        className="text-xs text-emerald-600 hover:underline cursor-pointer"
+                                        className="text-xs text-forest-soft hover:underline cursor-pointer"
                                     >
                                         Xem tin nhắn cũ hơn
                                     </button>
@@ -626,13 +627,14 @@ export default function Chat() {
                                 return (
                                     <div key={msgId} data-message-id={msgId} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
                                         <div className={`group/bubble flex max-w-md items-center gap-1.5 ${isMe ? 'flex-row-reverse' : ''}`}>
-                                            <div className={`min-w-0 p-3 rounded-2xl text-sm shadow-sm border transition ${isMe
-                                                ? 'bg-[#EBF2EE] border-emerald-100 text-left'
-                                                : 'bg-white border-gray-100 text-left'
-                                                } ${isHighlighted ? 'ring-2 ring-forest-soft' : ''}`}>
-                                                <span className="text-[10px] font-bold text-gray-600 block mb-0.5">{senderName}</span>
+                                            <div className={`min-w-0 p-3 rounded-2xl text-sm shadow-sm border transition ${
+                                                isMe
+                                                    ? 'bg-sage border-sage-line text-left'
+                                                    : 'bg-surface border-line text-left'
+                                            } ${isHighlighted ? 'ring-2 ring-forest-soft' : ''}`}>
+                                                <span className="text-[10px] font-bold text-slate block mb-0.5">{senderName}</span>
                                                 {decoded.forwardedFrom && (
-                                                    <p className="flex items-center gap-1.5 text-[11px] italic text-gray-400">
+                                                    <p className="flex items-center gap-1.5 text-[11px] italic text-mist">
                                                         <i className="fa-solid fa-share text-[10px]" aria-hidden="true"></i>
                                                         <span>Đã chuyển tiếp từ {decoded.forwardedFrom}</span>
                                                     </p>
@@ -656,7 +658,7 @@ export default function Chat() {
                                                         />
                                                     </button>
                                                 )}
-                                                {decoded.text && <p className="whitespace-pre-line break-words">{decoded.text}</p>}
+                                                {decoded.text && <p className="whitespace-pre-line break-words text-ink">{decoded.text}</p>}
                                             </div>
                                             <div className={`flex shrink-0 items-center gap-0.5 ${isMe ? 'flex-row-reverse' : ''}`}>
                                                 <button
@@ -667,7 +669,7 @@ export default function Chat() {
                                                         setReplyTo(createReplyReference(senderName || 'Người dùng', decoded.text, msgId, Boolean(decoded.imageUrl)));
                                                         inputRef.current?.focus();
                                                     }}
-                                                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs text-gray-400 opacity-0 transition hover:bg-gray-100 hover:text-forest-soft focus:opacity-100 group-hover/bubble:opacity-100"
+                                                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs text-mist opacity-0 transition hover:bg-surface hover:text-forest-soft focus:opacity-100 group-hover/bubble:opacity-100"
                                                 >
                                                     <i className="fa-solid fa-reply" aria-hidden="true"></i>
                                                 </button>
@@ -682,19 +684,19 @@ export default function Chat() {
                                                             imageUrl: decoded.imageUrl,
                                                         })
                                                     }
-                                                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs text-gray-400 opacity-0 transition hover:bg-gray-100 hover:text-forest-soft focus:opacity-100 group-hover/bubble:opacity-100"
+                                                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs text-mist opacity-0 transition hover:bg-surface hover:text-forest-soft focus:opacity-100 group-hover/bubble:opacity-100"
                                                 >
                                                     <i className="fa-solid fa-share" aria-hidden="true"></i>
                                                 </button>
                                                 {decoded.text && <CopyMessageButton text={decoded.text} />}
                                             </div>
                                         </div>
-                                        <span className="text-[10px] text-gray-400 mt-1">{msg.createAt || ''}</span>
+                                        <span className="text-[10px] text-mist mt-1">{msg.createAt || ''}</span>
                                     </div>
                                 );
                             })}
                             {normalizedMessageSearchQuery && filteredMessages.length === 0 && (
-                                <p className="text-center text-sm text-gray-500">
+                                <p className="text-center text-sm text-slate">
                                     Không tìm thấy tin nhắn phù hợp trong các tin nhắn đã tải.
                                 </p>
                             )}
@@ -709,7 +711,7 @@ export default function Chat() {
                             </div>
                         )}
 
-                        <form onSubmit={handleSendMessage} className="p-4 bg-white border-t border-gray-200">
+                        <form onSubmit={handleSendMessage} className="p-4 bg-surface border-t border-line">
                             <input
                                 ref={fileInputRef}
                                 type="file"
@@ -722,14 +724,14 @@ export default function Chat() {
                                 className="hidden"
                             />
                             {uploadingImage && (
-                                <p role="status" className="mb-2 flex items-center gap-2 rounded-xl bg-[#F4F4F0] px-3 py-2 text-xs text-gray-500">
-                                    <i className="fa-solid fa-circle-notch fa-spin text-[#1C3A32]" aria-hidden="true"></i>
+                                <p role="status" className="mb-2 flex items-center gap-2 rounded-xl bg-paper px-3 py-2 text-xs text-slate">
+                                    <i className="fa-solid fa-circle-notch fa-spin text-forest-soft" aria-hidden="true"></i>
                                     <span>Đang tải ảnh lên...</span>
                                 </p>
                             )}
                             {draftImage && <ImageDraftBanner imageUrl={draftImage} onRemove={() => setDraftImage(null)} />}
                             {replyTo && <ReplyBanner replyTo={replyTo} onCancel={() => setReplyTo(null)} />}
-                            <div className="flex items-center bg-[#F4F4F0] px-4 py-2.5 rounded-2xl gap-3">
+                            <div className="flex items-center bg-paper border border-line px-4 py-2.5 rounded-2xl gap-2.5 focus-within:border-forest-soft">
                                 <input
                                     ref={inputRef}
                                     type="text"
@@ -748,7 +750,7 @@ export default function Chat() {
                                         void attachImageFile(file);
                                     }}
                                     placeholder="Nhắn gì đó nhé..."
-                                    className="flex-1 bg-transparent border-none outline-none text-sm text-gray-700 placeholder-gray-400"
+                                    className="flex-1 bg-transparent border-none outline-none text-sm text-ink placeholder:text-mist"
                                 />
                                 <EmojiPicker
                                     onSelect={(emoji) => {
@@ -769,7 +771,7 @@ export default function Chat() {
                                     title="Gửi hình ảnh"
                                     disabled={uploadingImage}
                                     onClick={() => fileInputRef.current?.click()}
-                                    className="text-gray-400 hover:text-gray-600 disabled:opacity-50 cursor-pointer"
+                                    className="text-slate hover:text-forest-soft disabled:opacity-50 cursor-pointer"
                                 >
                                     <i className="fa-regular fa-image"></i>
                                 </button>
@@ -777,7 +779,7 @@ export default function Chat() {
                                     type="submit"
                                     aria-label="Gửi tin nhắn"
                                     disabled={uploadingImage}
-                                    className="w-8 h-8 rounded-full bg-[#1C3A32] text-white flex items-center justify-center hover:bg-[#152c25] disabled:opacity-50 transition cursor-pointer shrink-0"
+                                    className="w-8 h-8 rounded-full bg-forest-soft text-white flex items-center justify-center hover:bg-forest-deep disabled:opacity-50 transition cursor-pointer shrink-0"
                                 >
                                     <i className="fa-solid fa-arrow-up text-xs"></i>
                                 </button>
@@ -785,8 +787,8 @@ export default function Chat() {
                         </form>
                     </>
                 ) : (
-                    <div className="cursor-pointer transition hover:opacity-90">
-                        <UserAvatar name={localStorage.getItem('username') || 'User'} size="sm" />
+                    <div className="flex flex-1 items-center justify-center text-sm text-slate">
+                        Chọn một cuộc trò chuyện để bắt đầu.
                     </div>
                 )}
             </div>

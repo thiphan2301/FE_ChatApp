@@ -67,7 +67,7 @@ export const EmojiPicker = ({ onSelect }: EmojiPickerProps) => {
                 <div
                     role="dialog"
                     aria-label="Bảng emoji"
-                    className="absolute bottom-full right-0 z-20 mb-3 w-[300px] rounded-2xl border border-line bg-white p-3 shadow-lg"
+                    className="absolute bottom-full right-0 z-20 mb-3 w-[300px] rounded-2xl border border-line bg-surface p-3 shadow-lg"
                 >
                     <div className="flex gap-1 border-b border-line pb-2">
                         {EMOJI_CATEGORIES.map((item) => (

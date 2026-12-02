@@ -56,7 +56,7 @@ const MemberList = ({ members, roomName, canInvite, onSelectMember }: MemberList
                         <button
                             type="button"
                             onClick={() => onSelectMember(member)}
-                            className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-1.5 text-left transition hover:bg-white"
+                            className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-1.5 text-left transition hover:bg-surface"
                         >
                             <UserAvatar name={member.name} imageUrl={member.avatarUrl} size="sm" />
                             <div className="min-w-0">

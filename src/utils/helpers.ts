@@ -106,7 +106,7 @@ export const validateAvatarFile = (file: File): string | undefined => {
 };
 
 export const fieldInputClass = (invalid: boolean): string =>
-    `w-full rounded-xl border bg-white px-4 py-3 text-sm text-ink outline-none transition placeholder:text-mist focus:border-forest-soft ${
+    `w-full rounded-xl border bg-surface px-4 py-3 text-sm text-ink outline-none transition placeholder:text-mist focus:border-forest-soft ${
         invalid ? 'border-danger' : 'border-line'
     }`;
 

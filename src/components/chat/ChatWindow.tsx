@@ -364,7 +364,7 @@ const ConversationPane = ({
     };
 
     return (
-        <section className="flex min-w-0 flex-1 flex-col bg-white">
+        <section className="flex min-w-0 flex-1 flex-col bg-surface">
             <ChatHeader
                 conversation={conversation}
                 infoPanelOpen={infoPanelOpen}
@@ -434,7 +434,7 @@ interface ChatWindowProps {
 export const ChatWindow = ({ status, conversation, onRetry, ...paneProps }: ChatWindowProps) => {
     if (status !== 'ready') {
         return (
-            <section className="flex min-w-0 flex-1 bg-white">
+            <section className="flex min-w-0 flex-1 bg-surface">
                 <StatusPanel variant={status === 'error' ? 'error' : 'loading'} onRetry={onRetry} />
             </section>
         );
@@ -442,7 +442,7 @@ export const ChatWindow = ({ status, conversation, onRetry, ...paneProps }: Chat
 
     if (!conversation) {
         return (
-            <section className="flex min-w-0 flex-1 items-center justify-center bg-white text-sm text-slate">
+            <section className="flex min-w-0 flex-1 items-center justify-center bg-surface text-sm text-slate">
                 Chọn một cuộc trò chuyện để bắt đầu.
             </section>
         );

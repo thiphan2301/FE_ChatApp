@@ -57,7 +57,7 @@ export const RoomDialog = ({ onClose, onCreate, onJoin }: RoomDialogProps) => {
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="room-dialog-title"
-                className="w-full max-w-[420px] rounded-3xl bg-white p-6 shadow-xl"
+                className="w-full max-w-[420px] rounded-3xl bg-surface p-6 shadow-xl"
             >
                 <div className="flex items-center justify-between">
                     <h2 id="room-dialog-title" className="text-lg font-semibold text-ink">

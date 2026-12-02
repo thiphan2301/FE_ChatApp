@@ -113,7 +113,7 @@ export const ForwardDialog = ({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="forward-dialog-title"
-                className="flex max-h-[82vh] w-full max-w-[440px] flex-col rounded-3xl bg-white p-6 shadow-xl"
+                className="flex max-h-[82vh] w-full max-w-[440px] flex-col rounded-3xl bg-surface p-6 shadow-xl"
             >
                 <div className="flex items-center justify-between">
                     <h2 id="forward-dialog-title" className="text-lg font-semibold text-ink">

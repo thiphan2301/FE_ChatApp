@@ -24,7 +24,7 @@ export const MemberCard = ({ member, roomName, isSelf, onClose, onMessage }: Mem
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="member-card-name"
-                className="relative w-full max-w-[340px] rounded-3xl bg-white p-6 text-center shadow-xl"
+                className="relative w-full max-w-[340px] rounded-3xl bg-surface p-6 text-center shadow-xl"
             >
                 <button
                     type="button"

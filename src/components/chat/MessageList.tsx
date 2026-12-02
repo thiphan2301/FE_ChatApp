@@ -39,7 +39,7 @@ const HighlightedText = ({ text, query }: { text: string; query: string }) => {
     ranges.forEach(([start, end]) => {
         if (start > cursor) parts.push(text.slice(cursor, start));
         parts.push(
-            <mark key={start} className="rounded bg-yellow-200 px-0.5 text-ink">
+            <mark key={start} className="rounded bg-yellow-200 dark:bg-yellow-500/35 px-0.5 text-ink">
                 {text.slice(start, end)}
             </mark>,
         );

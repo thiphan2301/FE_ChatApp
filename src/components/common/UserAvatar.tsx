@@ -40,7 +40,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
                 className={`${SIZE_CLASSES[size]} rounded-full object-cover shrink-0`}
             />
             {online && (
-                <span className={`absolute bottom-0 right-0 ${DOT_SIZES[size]} bg-emerald-500 border-2 border-white rounded-full`}></span>
+                <span className={`absolute bottom-0 right-0 ${DOT_SIZES[size]} bg-emerald-500 border-2 border-surface rounded-full`}></span>
             )}
         </div>
     );
