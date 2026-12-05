@@ -7,7 +7,7 @@ import {
     getConversationSummaries,
     getMembersOnline,
     getOlderMessages,
-    getUnreadTotal,
+    getUnreadCounts,
     joinRoom,
     leaveConversation,
     markConversationRead,
@@ -110,18 +110,24 @@ export const useChatRealtime = () => {
     }, []);
 };
 
-export const useUnreadTotal = (): number => {
-    const [total, setTotal] = useState(getUnreadTotal);
+export const useUnreadCounts = () => {
+    const [counts, setCounts] = useState(getUnreadCounts);
 
     useEffect(
         () =>
             subscribeChatEvents((event) => {
-                if (event.type === 'unread') setTotal(event.total);
+                if (event.type === 'unread') {
+                    setCounts({
+                        total: event.total,
+                        groupTotal: event.groupTotal,
+                        directTotal: event.directTotal,
+                    });
+                }
             }),
         [],
     );
 
-    return total;
+    return counts;
 };
 
 export const useChat = () => {

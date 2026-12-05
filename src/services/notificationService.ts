@@ -1,3 +1,4 @@
+import type { UserMessage } from '../types';
 import { getStoredSettings } from './accountService';
 import { isRoomMuted, subscribeChatEvents } from './chatService';
 
@@ -27,6 +28,27 @@ const playBeep = (): void => {
     }
 };
 
+const formatNotificationPreview = (message: UserMessage): string => {
+    if (message.text.trim()) return message.text.trim();
+    if (message.imageUrl) return '[Hình ảnh]';
+    return 'Tin nhắn mới';
+};
+
+const notifyIncomingMessage = (title: string, body: string, tag: string): void => {
+    const settings = getStoredSettings();
+    if (settings.messageSound) playBeep();
+    if (settings.desktopNotifications && getNotificationAccess() === 'granted') {
+        const notification = new Notification(title, {
+            body: body.slice(0, NOTIFICATION_BODY_MAX_LENGTH),
+            tag,
+        });
+        notification.onclick = () => {
+            window.focus();
+            notification.close();
+        };
+    }
+};
+
 export const getNotificationAccess = (): NotificationAccess =>
     'Notification' in window ? Notification.permission : 'unsupported';
 
@@ -35,16 +57,20 @@ export const requestNotificationAccess = async (): Promise<NotificationAccess> =
 
 export const startMessageNotifications = (): (() => void) =>
     subscribeChatEvents((event) => {
-        if (event.type !== 'message' || event.fromMe || event.viewing || isRoomMuted(event.roomId)) return;
-        const settings = getStoredSettings();
-        if (settings.messageSound) playBeep();
-        if (settings.desktopNotifications && getNotificationAccess() === 'granted') {
-            const preview = event.message.text || (event.message.imageUrl ? '[Hình ảnh]' : '');
-            const body = `${event.message.senderId}: ${preview}`.slice(0, NOTIFICATION_BODY_MAX_LENGTH);
-            const notification = new Notification(event.roomId, { body, tag: event.roomId });
-            notification.onclick = () => {
-                window.focus();
-                notification.close();
-            };
+        if (event.type === 'message') {
+            if (event.fromMe || event.viewing || isRoomMuted(event.roomId)) return;
+            const preview = formatNotificationPreview(event.message);
+            notifyIncomingMessage(event.roomId, `${event.message.senderId}: ${preview}`, event.roomId);
+            return;
+        }
+
+        if (event.type === 'directMessage') {
+            if (event.fromMe || event.viewing) return;
+            const preview = formatNotificationPreview(event.message);
+            notifyIncomingMessage(
+                event.partnerId,
+                preview,
+                `direct:${event.partnerId.toLowerCase()}`,
+            );
         }
     });

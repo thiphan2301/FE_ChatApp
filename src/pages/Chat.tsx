@@ -13,7 +13,14 @@ import { getHiddenChats, hideChat, showChat } from '../utils/hiddenChats';
 import { normalizeText, parseDateTime } from '../utils/helpers';
 import { extractClipboardImage, IMAGE_ACCEPT_TYPES, uploadImageFile } from '../utils/imageCompress';
 import { createReplyReference, decodeMessagePayload, encodeMessagePayload } from '../utils/messageCodec';
-import { forwardMessage } from '../services/chatService';
+import {
+    forwardMessage,
+    getDirectUnreadCounts,
+    markDirectChatRead,
+    markDirectChatUnread,
+    setActiveDirectChat,
+    subscribeChatEvents,
+} from '../services/chatService';
 
 export default function Chat() {
     const location = useLocation();
@@ -41,6 +48,7 @@ export default function Chat() {
     const [openMenuFor, setOpenMenuFor] = useState<string | null>(null);
     const [replyTo, setReplyTo] = useState<ReplyReference | null>(null);
     const [forwardMsg, setForwardMsg] = useState<{ text: string; sender: string; imageUrl?: string } | null>(null);
+    const [directUnreadMap, setDirectUnreadMap] = useState<Record<string, number>>(getDirectUnreadCounts);
     const [draftImage, setDraftImage] = useState<string | null>(null);
     const [uploadingImage, setUploadingImage] = useState(false);
     const [previewImage, setPreviewImage] = useState<{ url: string; caption?: string } | null>(null);
@@ -319,6 +327,37 @@ export default function Chat() {
         };
     }, [fetchMessagesForChat, sendHistoryRequest]);
 
+    useEffect(
+        () =>
+            subscribeChatEvents((event) => {
+                if (event.type === 'unread') {
+                    setDirectUnreadMap(getDirectUnreadCounts());
+                }
+            }),
+        [],
+    );
+
+    const activeDirectName = selectedChat?.type === 0 && typeof selectedChat.name === 'string' ? selectedChat.name : null;
+
+    useEffect(() => {
+        setActiveDirectChat(activeDirectName);
+        if (activeDirectName && !document.hidden) {
+            markDirectChatRead(activeDirectName);
+        }
+
+        const handleVisibilityChange = () => {
+            if (!document.hidden && activeDirectName) {
+                markDirectChatRead(activeDirectName);
+            }
+        };
+
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+        return () => {
+            document.removeEventListener('visibilitychange', handleVisibilityChange);
+            setActiveDirectChat(null);
+        };
+    }, [activeDirectName]);
+
     // Khi bấm chọn một cuộc trò chuyện trong danh sách
     const handleSelectChat = (chat: any) => {
         setOpenMenuFor(null);
@@ -330,6 +369,9 @@ export default function Chat() {
         setSendError(null);
         setSelectedChat(chat);
         selectedChatRef.current = chat;
+        if (chat.type === 0 && typeof chat.name === 'string') {
+            markDirectChatRead(chat.name);
+        }
         // Reset phân trang
         setCurrentPage(1);
         currentPageRef.current = 1;
@@ -478,6 +520,8 @@ export default function Chat() {
                 <div className="flex-1 overflow-y-auto divide-y divide-line">
                     {filteredChatList.map((chat, idx) => {
                         const isActive = selectedChat?.name === chat.name;
+                        const unreadCount =
+                            typeof chat.name === 'string' ? (directUnreadMap[chat.name.toLowerCase()] ?? 0) : 0;
                         return (
                             <div
                                 key={`${chat.type}-${chat.name}-${idx}`}
@@ -491,9 +535,14 @@ export default function Chat() {
                                 <div className="flex-1 min-w-0 grid grid-cols-[1fr_auto] gap-x-2 items-center text-left">
                                     <h4 className="text-sm font-semibold text-ink truncate">{chat.name}</h4>
                                     <span className="text-[10px] text-mist shrink-0">{chat.actionTime || ''}</span>
-                                    <p className="text-xs text-slate truncate col-span-2 mt-0.5">
+                                    <p className={`text-xs truncate mt-0.5 ${unreadCount > 0 ? 'font-medium text-ink' : 'text-slate'}`}>
                                         {chat.type === 1 ? 'Phòng chat nhóm' : 'Trò chuyện cá nhân'}
                                     </p>
+                                    {unreadCount > 0 && (
+                                        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-forest-soft px-1 text-[10px] font-semibold text-white">
+                                            {unreadCount > 99 ? '99+' : unreadCount}
+                                        </span>
+                                    )}
                                 </div>
                                 {chat.type === 0 && (
                                     <>
@@ -516,6 +565,20 @@ export default function Chat() {
                                                 role="menu"
                                                 className="absolute right-2 top-12 z-10 rounded-lg border border-line bg-surface py-1 shadow-lg"
                                             >
+                                                <button
+                                                    type="button"
+                                                    role="menuitem"
+                                                    onClick={(event) => {
+                                                        event.stopPropagation();
+                                                        setOpenMenuFor(null);
+                                                        if (typeof chat.name === 'string') {
+                                                            markDirectChatUnread(chat.name);
+                                                        }
+                                                    }}
+                                                    className="block w-full whitespace-nowrap px-4 py-2 text-left text-sm text-ink hover:bg-paper"
+                                                >
+                                                    Đánh dấu chưa đọc
+                                                </button>
                                                 <button
                                                     type="button"
                                                     role="menuitem"

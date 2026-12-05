@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { UserAvatar } from '../common/UserAvatar';
 import { useCurrentUser } from '../../hooks/useAsyncData';
-import { useChatRealtime, useUnreadTotal } from '../../hooks/useChat';
+import { useChatRealtime, useUnreadCounts } from '../../hooks/useChat';
 import logo from '../../assets/logo.png';
 
 const menuItems = [
@@ -39,13 +39,13 @@ export const Sidebar: React.FC = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const currentUser = useCurrentUser(location.pathname);
-    const unreadTotal = useUnreadTotal();
+    const { total, groupTotal, directTotal } = useUnreadCounts();
     useChatRealtime();
-    usePageTitle(location.pathname, unreadTotal);
+    usePageTitle(location.pathname, total);
 
     const renderItem = (item: typeof settingsItem) => {
         const isActive = location.pathname === item.path;
-        const badge = item.id === 'groups' ? unreadTotal : 0;
+        const badge = item.id === 'groups' ? groupTotal : item.id === 'chat' ? directTotal : 0;
         return (
             <button
                 key={item.id}
