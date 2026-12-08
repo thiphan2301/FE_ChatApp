@@ -92,6 +92,7 @@ export default function GroupChat() {
                 <ForwardDialog
                     previewText={forwardMessageTarget.text}
                     previewImageUrl={forwardMessageTarget.imageUrl}
+                    previewAttachment={forwardMessageTarget.attachment}
                     initialTargets={summaries.items.map((item) => ({
                         id: item.id,
                         name: item.name,

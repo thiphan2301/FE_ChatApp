@@ -7,6 +7,7 @@ import type {
     ConversationSummary,
     ForwardTarget,
     SendMessageOptions,
+    SharedFile,
     SharedPhoto,
     UserMessage,
 } from '../types';
@@ -237,6 +238,7 @@ const toUserMessage = (raw: RawRoomMessage): UserMessage => {
         replyTo: decoded.replyTo,
         forwardedFrom: decoded.forwardedFrom,
         imageUrl: decoded.imageUrl,
+        attachment: decoded.attachment,
     };
 };
 
@@ -347,6 +349,16 @@ const extractSharedPhotos = (messages: UserMessage[]): SharedPhoto[] =>
         .map((msg) => ({ id: msg.id, url: msg.imageUrl!, alt: msg.text || 'Hình ảnh' }))
         .reverse();
 
+const extractSharedFiles = (messages: UserMessage[]): SharedFile[] =>
+    messages
+        .filter((msg) => Boolean(msg.attachment))
+        .map((msg) => ({
+            ...msg.attachment!,
+            id: msg.id,
+            sharedAt: msg.sentAt,
+        }))
+        .reverse();
+
 export const getConversation = async (roomId: string): Promise<Conversation> => {
     const response = await request('GET_ROOM_CHAT_MES', { name: roomId, page: 1 });
     const room = (response.data ?? {}) as RawRoomData;
@@ -364,6 +376,7 @@ export const getConversation = async (roomId: string): Promise<Conversation> => 
         messages,
         hasMoreMessages: (room.chatMess ?? []).length >= MESSAGE_PAGE_SIZE,
         sharedPhotos: extractSharedPhotos(messages),
+        sharedFiles: extractSharedFiles(messages),
     };
 };
 

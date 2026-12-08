@@ -24,12 +24,14 @@ import type {
     ConversationSummary,
     ForwardTarget,
     SendMessageOptions,
+    SharedFile,
     SharedPhoto,
     UserMessage,
 } from '../types';
 import { startMessageNotifications } from '../services/notificationService';
 import { wsService } from '../services/websocketService';
 import { parseDateTime } from '../utils/helpers';
+import { formatAttachmentLabel } from '../utils/messageCodec';
 import { useAsyncData } from './useAsyncData';
 
 const SEND_FAILED_MESSAGE = 'Không gửi được tin nhắn. Vui lòng thử lại.';
@@ -54,13 +56,13 @@ const findFirstUnreadId = (messages: UserMessage[], unreadCount: number): string
     unreadCount > 0 ? messages[Math.max(messages.length - unreadCount, 0)]?.id : undefined;
 
 const toPreview = (message: UserMessage, fromMe: boolean): string => {
-    const body = message.text.trim()
-        ? message.imageUrl
-            ? `[Hình ảnh] ${message.text}`
-            : message.text
+    const attachmentLabel = message.attachment
+        ? formatAttachmentLabel(message.attachment)
         : message.imageUrl
           ? '[Hình ảnh]'
           : '';
+    const trimmed = message.text.trim();
+    const body = trimmed ? (attachmentLabel ? `${attachmentLabel} ${trimmed}` : trimmed) : attachmentLabel;
     return `${fromMe ? 'Bạn' : message.senderId}: ${body}`;
 };
 
@@ -68,6 +70,14 @@ const mergeSharedPhotos = (existing: SharedPhoto[], incoming: UserMessage[], pre
     const added = incoming
         .filter((msg) => Boolean(msg.imageUrl) && !existing.some((p) => p.id === msg.id))
         .map((msg) => ({ id: msg.id, url: msg.imageUrl!, alt: msg.text || 'Hình ảnh' }));
+    if (added.length === 0) return existing;
+    return prepend ? [...added.reverse(), ...existing] : [...existing, ...added.reverse()];
+};
+
+const mergeSharedFiles = (existing: SharedFile[], incoming: UserMessage[], prepend: boolean): SharedFile[] => {
+    const added = incoming
+        .filter((msg) => Boolean(msg.attachment) && !existing.some((file) => file.id === msg.id))
+        .map((msg) => ({ ...msg.attachment!, id: msg.id, sharedAt: msg.sentAt }));
     if (added.length === 0) return existing;
     return prepend ? [...added.reverse(), ...existing] : [...existing, ...added.reverse()];
 };
@@ -225,6 +235,7 @@ export const useChat = () => {
                                       ...current,
                                       messages: [...current.messages, message],
                                       sharedPhotos: mergeSharedPhotos(current.sharedPhotos, [message], true),
+                                      sharedFiles: mergeSharedFiles(current.sharedFiles, [message], true),
                                   }
                                 : current,
                         );
@@ -252,6 +263,7 @@ export const useChat = () => {
                                   ...current,
                                   messages: current.messages.filter((item) => item.id !== event.messageId),
                                   sharedPhotos: current.sharedPhotos.filter((photo) => photo.id !== event.messageId),
+                                  sharedFiles: current.sharedFiles.filter((file) => file.id !== event.messageId),
                               }
                             : current,
                     );
@@ -283,6 +295,7 @@ export const useChat = () => {
                           ...current,
                           messages: [...current.messages, message],
                           sharedPhotos: mergeSharedPhotos(current.sharedPhotos, [message], true),
+                          sharedFiles: mergeSharedFiles(current.sharedFiles, [message], true),
                       }
                     : current,
             );
@@ -316,6 +329,7 @@ export const useChat = () => {
                           messages: [...messages, ...current.messages],
                           hasMoreMessages: hasMore,
                           sharedPhotos: mergeSharedPhotos(current.sharedPhotos, messages, false),
+                          sharedFiles: mergeSharedFiles(current.sharedFiles, messages, false),
                       }
                     : current,
             );
@@ -377,6 +391,7 @@ export const useChat = () => {
         await forwardMessage(target, message.text, {
             forwardedFrom: message.forwardedFrom || message.senderId,
             imageUrl: message.imageUrl,
+            attachment: message.attachment,
         });
     };
 

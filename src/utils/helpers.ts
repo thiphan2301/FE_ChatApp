@@ -51,6 +51,38 @@ export const formatDayLabel = (iso: string, now: Date = new Date()): string => {
 export const isSameDay = (firstIso: string, secondIso: string): boolean =>
     startOfDay(parseDateTime(firstIso)) === startOfDay(parseDateTime(secondIso));
 
+const FILE_UNITS = ['B', 'KB', 'MB', 'GB'];
+
+export const formatFileSize = (bytes: number): string => {
+    let value = Math.max(0, bytes);
+    let unitIndex = 0;
+    while (value >= 1024 && unitIndex < FILE_UNITS.length - 1) {
+        value /= 1024;
+        unitIndex += 1;
+    }
+    const rounded = unitIndex === 0 ? String(value) : value.toFixed(1).replace('.', ',');
+    return `${rounded} ${FILE_UNITS[unitIndex]}`;
+};
+
+export const formatSharedDay = (iso: string, now: Date = new Date()): string => {
+    const date = parseDateTime(iso);
+    if (Number.isNaN(date.getTime())) return '';
+    const difference = dayDifference(date, now);
+    if (difference === 0) return 'Hôm nay';
+    if (difference === 1) return 'Hôm qua';
+    return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}`;
+};
+
+export const getFileExtension = (fileName: string): string => {
+    const dotIndex = fileName.lastIndexOf('.');
+    return dotIndex === -1 ? 'FILE' : fileName.slice(dotIndex + 1).toUpperCase();
+};
+
+export const formatDuration = (seconds: number): string => {
+    const safeSeconds = Math.max(0, Math.floor(seconds));
+    return `${pad(Math.floor(safeSeconds / 60))}:${pad(safeSeconds % 60)}`;
+};
+
 export const countCharacters = (text: string): number => Array.from(text).length;
 
 export const limitCharacters = (text: string, maxLength: number): string =>

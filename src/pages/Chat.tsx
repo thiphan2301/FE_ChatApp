@@ -2,16 +2,25 @@
 import React, { useCallback, useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { UserAvatar } from '../components/common/UserAvatar';
+import { AttachmentDraftBanner, AttachmentMessage } from '../components/chat/AttachmentParts';
 import { CopyMessageButton } from '../components/chat/MessageList';
 import { EmojiPicker } from '../components/chat/EmojiPicker';
 import { ForwardDialog } from '../components/chat/ForwardDialog';
 import { ImageDraftBanner, ImagePreviewModal } from '../components/chat/ImagePreviewModal';
 import { ReplyBanner, ReplyQuote } from '../components/chat/ReplyParts';
-import type { ForwardTarget, ReplyReference } from '../types';
+import type { Attachment, ForwardTarget, ReplyReference } from '../types';
 import { wsService, type ServerResponse } from '../services/websocketService';
 import { getHiddenChats, hideChat, showChat } from '../utils/hiddenChats';
 import { normalizeText, parseDateTime } from '../utils/helpers';
-import { extractClipboardImage, IMAGE_ACCEPT_TYPES, uploadImageFile } from '../utils/imageCompress';
+import {
+    ATTACHMENT_ACCEPT_TYPES,
+    ATTACHMENT_CONFIG_ERROR,
+    extractClipboardImage,
+    hasAttachmentUploadConfig,
+    IMAGE_ACCEPT_TYPES,
+    uploadAttachmentFile,
+    uploadImageFile,
+} from '../utils/imageCompress';
 import { createReplyReference, decodeMessagePayload, encodeMessagePayload } from '../utils/messageCodec';
 import {
     forwardMessage,
@@ -47,10 +56,17 @@ export default function Chat() {
     const [onlineUsers, setOnlineUsers] = useState<Record<string, boolean>>({});
     const [openMenuFor, setOpenMenuFor] = useState<string | null>(null);
     const [replyTo, setReplyTo] = useState<ReplyReference | null>(null);
-    const [forwardMsg, setForwardMsg] = useState<{ text: string; sender: string; imageUrl?: string } | null>(null);
+    const [forwardMsg, setForwardMsg] = useState<{
+        text: string;
+        sender: string;
+        imageUrl?: string;
+        attachment?: Attachment;
+    } | null>(null);
     const [directUnreadMap, setDirectUnreadMap] = useState<Record<string, number>>(getDirectUnreadCounts);
     const [draftImage, setDraftImage] = useState<string | null>(null);
-    const [uploadingImage, setUploadingImage] = useState(false);
+    const [draftAttachment, setDraftAttachment] = useState<Attachment | null>(null);
+    const [uploadingKind, setUploadingKind] = useState<'image' | 'file' | null>(null);
+    const uploadingMedia = uploadingKind !== null;
     const [previewImage, setPreviewImage] = useState<{ url: string; caption?: string } | null>(null);
     const [jumpHighlightId, setJumpHighlightId] = useState<string | null>(null);
     const [sendError, setSendError] = useState<string | null>(null);
@@ -59,6 +75,7 @@ export default function Chat() {
     const chatContainerRef = useRef<HTMLDivElement | null>(null);
     const inputRef = useRef<HTMLInputElement | null>(null);
     const fileInputRef = useRef<HTMLInputElement | null>(null);
+    const attachmentInputRef = useRef<HTMLInputElement | null>(null);
     const jumpTimerRef = useRef<number | null>(null);
     const localCounterRef = useRef(0);
     const pendingSendsRef = useRef<{ to: string; mes: string; localId: string; expiresAt: number }[]>([]);
@@ -366,6 +383,7 @@ export default function Chat() {
         setMessageSearchQuery('');
         setReplyTo(null);
         setDraftImage(null);
+        setDraftAttachment(null);
         setSendError(null);
         setSelectedChat(chat);
         selectedChatRef.current = chat;
@@ -420,7 +438,7 @@ export default function Chat() {
 
     const attachImageFile = async (file: File) => {
         setSendError(null);
-        setUploadingImage(true);
+        setUploadingKind('image');
         try {
             const uploadedUrl = await uploadImageFile(file);
             setDraftImage(uploadedUrl);
@@ -428,7 +446,25 @@ export default function Chat() {
         } catch (error) {
             setSendError(error instanceof Error ? error.message : 'Không thể tải hình ảnh.');
         } finally {
-            setUploadingImage(false);
+            setUploadingKind(null);
+        }
+    };
+
+    const attachDocumentFile = async (file: File) => {
+        if (file.type.startsWith('image/')) {
+            await attachImageFile(file);
+            return;
+        }
+        setSendError(null);
+        setUploadingKind('file');
+        try {
+            const uploaded = await uploadAttachmentFile(file);
+            setDraftAttachment(uploaded);
+            inputRef.current?.focus();
+        } catch (error) {
+            setSendError(error instanceof Error ? error.message : 'Không thể tải tệp lên.');
+        } finally {
+            setUploadingKind(null);
         }
     };
 
@@ -457,7 +493,7 @@ export default function Chat() {
     const handleSendMessage = (e: React.FormEvent) => {
         e.preventDefault();
         const trimmed = inputText.trim();
-        if ((!trimmed && !draftImage) || !selectedChat || uploadingImage) return;
+        if ((!trimmed && !draftImage && !draftAttachment) || !selectedChat || uploadingMedia) return;
         if (!wsService.isConnected()) {
             setSendError('Mất kết nối tới máy chủ. Tin nhắn chưa được gửi; vui lòng thử lại.');
             return;
@@ -466,6 +502,7 @@ export default function Chat() {
         const wireText = encodeMessagePayload(trimmed, {
             ...(replyTo ? { replyTo } : {}),
             ...(draftImage ? { imageUrl: draftImage } : {}),
+            ...(draftAttachment ? { attachment: draftAttachment } : {}),
         });
         wsService.sendMessage('SEND_CHAT', {
             type: selectedChat.type === 1 ? 'room' : 'people',
@@ -477,6 +514,7 @@ export default function Chat() {
         setInputText('');
         setReplyTo(null);
         setDraftImage(null);
+        setDraftAttachment(null);
         setSendError(null);
     };
 
@@ -721,6 +759,11 @@ export default function Chat() {
                                                         />
                                                     </button>
                                                 )}
+                                                {decoded.attachment && (
+                                                    <div className="mb-1.5">
+                                                        <AttachmentMessage attachment={decoded.attachment} />
+                                                    </div>
+                                                )}
                                                 {decoded.text && <p className="whitespace-pre-line break-words text-ink">{decoded.text}</p>}
                                             </div>
                                             <div className={`flex shrink-0 items-center gap-0.5 ${isMe ? 'flex-row-reverse' : ''}`}>
@@ -729,7 +772,15 @@ export default function Chat() {
                                                     aria-label="Trả lời tin nhắn"
                                                     title="Trả lời tin nhắn"
                                                     onClick={() => {
-                                                        setReplyTo(createReplyReference(senderName || 'Người dùng', decoded.text, msgId, Boolean(decoded.imageUrl)));
+                                                        setReplyTo(
+                                                            createReplyReference(
+                                                                senderName || 'Người dùng',
+                                                                decoded.text,
+                                                                msgId,
+                                                                Boolean(decoded.imageUrl),
+                                                                decoded.attachment,
+                                                            ),
+                                                        );
                                                         inputRef.current?.focus();
                                                     }}
                                                     className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs text-mist opacity-0 transition hover:bg-surface hover:text-forest-soft focus:opacity-100 group-hover/bubble:opacity-100"
@@ -745,6 +796,7 @@ export default function Chat() {
                                                             text: decoded.text,
                                                             sender: decoded.forwardedFrom || senderName,
                                                             imageUrl: decoded.imageUrl,
+                                                            attachment: decoded.attachment,
                                                         })
                                                     }
                                                     className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs text-mist opacity-0 transition hover:bg-surface hover:text-forest-soft focus:opacity-100 group-hover/bubble:opacity-100"
@@ -786,13 +838,30 @@ export default function Chat() {
                                 }}
                                 className="hidden"
                             />
-                            {uploadingImage && (
+                            <input
+                                ref={attachmentInputRef}
+                                type="file"
+                                accept={ATTACHMENT_ACCEPT_TYPES}
+                                onChange={(event) => {
+                                    const file = event.target.files?.[0];
+                                    event.target.value = '';
+                                    if (file) void attachDocumentFile(file);
+                                }}
+                                className="hidden"
+                            />
+                            {uploadingMedia && (
                                 <p role="status" className="mb-2 flex items-center gap-2 rounded-xl bg-paper px-3 py-2 text-xs text-slate">
                                     <i className="fa-solid fa-circle-notch fa-spin text-forest-soft" aria-hidden="true"></i>
-                                    <span>Đang tải ảnh lên...</span>
+                                    <span>{uploadingKind === 'image' ? 'Đang tải ảnh lên...' : 'Đang tải tệp lên...'}</span>
                                 </p>
                             )}
                             {draftImage && <ImageDraftBanner imageUrl={draftImage} onRemove={() => setDraftImage(null)} />}
+                            {draftAttachment && (
+                                <AttachmentDraftBanner
+                                    attachment={draftAttachment}
+                                    onRemove={() => setDraftAttachment(null)}
+                                />
+                            )}
                             {replyTo && <ReplyBanner replyTo={replyTo} onCancel={() => setReplyTo(null)} />}
                             <div className="flex items-center bg-paper border border-line px-4 py-2.5 rounded-2xl gap-2.5 focus-within:border-forest-soft">
                                 <input
@@ -832,16 +901,32 @@ export default function Chat() {
                                     type="button"
                                     aria-label="Gửi hình ảnh"
                                     title="Gửi hình ảnh"
-                                    disabled={uploadingImage}
+                                    disabled={uploadingMedia}
                                     onClick={() => fileInputRef.current?.click()}
                                     className="text-slate hover:text-forest-soft disabled:opacity-50 cursor-pointer"
                                 >
                                     <i className="fa-regular fa-image"></i>
                                 </button>
                                 <button
+                                    type="button"
+                                    aria-label="Đính kèm tệp"
+                                    title="Đính kèm tệp"
+                                    disabled={uploadingMedia}
+                                    onClick={() => {
+                                        if (!hasAttachmentUploadConfig()) {
+                                            setSendError(ATTACHMENT_CONFIG_ERROR);
+                                            return;
+                                        }
+                                        attachmentInputRef.current?.click();
+                                    }}
+                                    className="text-slate hover:text-forest-soft disabled:opacity-50 cursor-pointer"
+                                >
+                                    <i className="fa-solid fa-paperclip"></i>
+                                </button>
+                                <button
                                     type="submit"
                                     aria-label="Gửi tin nhắn"
-                                    disabled={uploadingImage}
+                                    disabled={uploadingMedia}
                                     className="w-8 h-8 rounded-full bg-forest-soft text-white flex items-center justify-center hover:bg-forest-deep disabled:opacity-50 transition cursor-pointer shrink-0"
                                 >
                                     <i className="fa-solid fa-arrow-up text-xs"></i>
@@ -859,10 +944,12 @@ export default function Chat() {
                 <ForwardDialog
                     previewText={forwardMsg.text}
                     previewImageUrl={forwardMsg.imageUrl}
+                    previewAttachment={forwardMsg.attachment}
                     onForward={async (target: ForwardTarget) => {
                         const options = {
                             forwardedFrom: forwardMsg.sender,
                             imageUrl: forwardMsg.imageUrl,
+                            attachment: forwardMsg.attachment,
                         };
                         const isActiveChat =
                             selectedChat &&

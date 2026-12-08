@@ -1,4 +1,5 @@
 import type { UserMessage } from '../types';
+import { formatAttachmentLabel } from '../utils/messageCodec';
 import { getStoredSettings } from './accountService';
 import { isRoomMuted, subscribeChatEvents } from './chatService';
 
@@ -30,6 +31,7 @@ const playBeep = (): void => {
 
 const formatNotificationPreview = (message: UserMessage): string => {
     if (message.text.trim()) return message.text.trim();
+    if (message.attachment) return formatAttachmentLabel(message.attachment);
     if (message.imageUrl) return '[Hình ảnh]';
     return 'Tin nhắn mới';
 };

@@ -9,6 +9,7 @@ import {
     isSameDay,
     parseDateTime,
 } from '../../utils/helpers';
+import { AttachmentMessage } from './AttachmentParts';
 import { ImagePreviewModal } from './ImagePreviewModal';
 import { ReplyQuote } from './ReplyParts';
 
@@ -141,6 +142,7 @@ const MessageBubble = ({
                         />
                     </button>
                 )}
+                {message.attachment && <AttachmentMessage attachment={message.attachment} />}
                 {message.text && (
                     <p className="whitespace-pre-line break-words">
                         <HighlightedText text={message.text} query={highlightQuery} />

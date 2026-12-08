@@ -2,10 +2,19 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, ClipboardEvent, KeyboardEvent } from 'react';
 import { IconButton, StatusPanel } from '../common/Controls';
 import { UserAvatar } from '../common/UserAvatar';
-import type { Conversation, ConversationMember, ReplyReference, SendMessageOptions, UserMessage } from '../../types';
+import type { Attachment, Conversation, ConversationMember, ReplyReference, SendMessageOptions, UserMessage } from '../../types';
 import { findMatchRanges } from '../../utils/helpers';
-import { extractClipboardImage, IMAGE_ACCEPT_TYPES, uploadImageFile } from '../../utils/imageCompress';
+import {
+    ATTACHMENT_ACCEPT_TYPES,
+    ATTACHMENT_CONFIG_ERROR,
+    extractClipboardImage,
+    hasAttachmentUploadConfig,
+    IMAGE_ACCEPT_TYPES,
+    uploadAttachmentFile,
+    uploadImageFile,
+} from '../../utils/imageCompress';
 import { createReplyReference } from '../../utils/messageCodec';
+import { AttachmentDraftBanner } from './AttachmentParts';
 import { EmojiPicker } from './EmojiPicker';
 import { ImageDraftBanner } from './ImagePreviewModal';
 import { MessageList } from './MessageList';
@@ -69,11 +78,14 @@ interface MessageInputProps {
 const MessageInput = ({ offline, replyTo, onCancelReply, onSend }: MessageInputProps) => {
     const [text, setText] = useState('');
     const [sending, setSending] = useState(false);
-    const [uploadingImage, setUploadingImage] = useState(false);
+    const [uploadingKind, setUploadingKind] = useState<'image' | 'file' | null>(null);
     const [imageUrl, setImageUrl] = useState<string | null>(null);
-    const [imageError, setImageError] = useState<string | null>(null);
+    const [attachment, setAttachment] = useState<Attachment | null>(null);
+    const [mediaError, setMediaError] = useState<string | null>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const attachmentInputRef = useRef<HTMLInputElement>(null);
+    const uploading = uploadingKind !== null;
 
     useEffect(() => {
         if (replyTo) textareaRef.current?.focus();
@@ -86,19 +98,37 @@ const MessageInput = ({ offline, replyTo, onCancelReply, onSend }: MessageInputP
         textarea.style.height = `${Math.min(textarea.scrollHeight, MESSAGE_INPUT_MAX_HEIGHT_PX)}px`;
     }, [text]);
 
-    const canSend = (text.trim().length > 0 || Boolean(imageUrl)) && !sending && !uploadingImage && !offline;
+    const canSend = (text.trim().length > 0 || Boolean(imageUrl) || Boolean(attachment)) && !sending && !uploading && !offline;
 
     const attachImageFile = async (file: File) => {
-        setImageError(null);
-        setUploadingImage(true);
+        setMediaError(null);
+        setUploadingKind('image');
         try {
             const uploadedUrl = await uploadImageFile(file);
             setImageUrl(uploadedUrl);
             textareaRef.current?.focus();
         } catch (error) {
-            setImageError(error instanceof Error ? error.message : 'Không thể tải hình ảnh.');
+            setMediaError(error instanceof Error ? error.message : 'Không thể tải hình ảnh.');
         } finally {
-            setUploadingImage(false);
+            setUploadingKind(null);
+        }
+    };
+
+    const attachDocumentFile = async (file: File) => {
+        if (file.type.startsWith('image/')) {
+            await attachImageFile(file);
+            return;
+        }
+        setMediaError(null);
+        setUploadingKind('file');
+        try {
+            const uploaded = await uploadAttachmentFile(file);
+            setAttachment(uploaded);
+            textareaRef.current?.focus();
+        } catch (error) {
+            setMediaError(error instanceof Error ? error.message : 'Không thể tải tệp lên.');
+        } finally {
+            setUploadingKind(null);
         }
     };
 
@@ -106,6 +136,12 @@ const MessageInput = ({ offline, replyTo, onCancelReply, onSend }: MessageInputP
         const file = event.target.files?.[0];
         event.target.value = '';
         if (file) void attachImageFile(file);
+    };
+
+    const handleAttachmentChange = (event: ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        event.target.value = '';
+        if (file) void attachDocumentFile(file);
     };
 
     const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
@@ -129,25 +165,29 @@ const MessageInput = ({ offline, replyTo, onCancelReply, onSend }: MessageInputP
 
     const submit = async () => {
         const trimmed = text.trim();
-        if ((!trimmed && !imageUrl) || sending || uploadingImage) return;
+        if ((!trimmed && !imageUrl && !attachment) || sending || uploading) return;
         const activeReply = replyTo;
         const activeImage = imageUrl;
+        const activeAttachment = attachment;
         setSending(true);
         setText('');
         setImageUrl(null);
-        setImageError(null);
+        setAttachment(null);
+        setMediaError(null);
         if (activeReply) onCancelReply();
         const options: SendMessageOptions | undefined =
-            activeReply || activeImage
+            activeReply || activeImage || activeAttachment
                 ? {
                       ...(activeReply ? { replyTo: activeReply } : {}),
                       ...(activeImage ? { imageUrl: activeImage } : {}),
+                      ...(activeAttachment ? { attachment: activeAttachment } : {}),
                   }
                 : undefined;
         const sent = await onSend(trimmed, options);
         if (!sent) {
             setText(trimmed);
             setImageUrl(activeImage);
+            setAttachment(activeAttachment);
         }
         setSending(false);
         textareaRef.current?.focus();
@@ -174,21 +214,29 @@ const MessageInput = ({ offline, replyTo, onCancelReply, onSend }: MessageInputP
                 onChange={handleFileChange}
                 className="hidden"
             />
-            {imageError && (
+            <input
+                ref={attachmentInputRef}
+                type="file"
+                accept={ATTACHMENT_ACCEPT_TYPES}
+                onChange={handleAttachmentChange}
+                className="hidden"
+            />
+            {mediaError && (
                 <p role="alert" className="mb-2 flex items-center justify-between gap-2 rounded-xl bg-danger-soft px-3 py-2 text-xs text-danger">
-                    <span>{imageError}</span>
-                    <button type="button" onClick={() => setImageError(null)} aria-label="Đóng lỗi ảnh">
+                    <span>{mediaError}</span>
+                    <button type="button" onClick={() => setMediaError(null)} aria-label="Đóng thông báo lỗi">
                         <i className="fa-solid fa-xmark" aria-hidden="true"></i>
                     </button>
                 </p>
             )}
-            {uploadingImage && (
+            {uploading && (
                 <p role="status" className="mb-2 flex items-center gap-2 rounded-xl bg-paper px-3 py-2 text-xs text-slate">
                     <i className="fa-solid fa-circle-notch fa-spin text-forest-soft" aria-hidden="true"></i>
-                    <span>Đang tải ảnh lên...</span>
+                    <span>{uploadingKind === 'image' ? 'Đang tải ảnh lên...' : 'Đang tải tệp lên...'}</span>
                 </p>
             )}
             {imageUrl && <ImageDraftBanner imageUrl={imageUrl} onRemove={() => setImageUrl(null)} />}
+            {attachment && <AttachmentDraftBanner attachment={attachment} onRemove={() => setAttachment(null)} />}
             {replyTo && <ReplyBanner replyTo={replyTo} onCancel={onCancelReply} />}
             <div className="flex items-end gap-2 rounded-2xl border border-line bg-paper px-3 py-2.5 focus-within:border-forest-soft">
                 <textarea
@@ -206,8 +254,20 @@ const MessageInput = ({ offline, replyTo, onCancelReply, onSend }: MessageInputP
                 <IconButton
                     icon="fa-regular fa-image"
                     label="Gửi hình ảnh"
-                    disabled={uploadingImage}
+                    disabled={uploading}
                     onClick={() => fileInputRef.current?.click()}
+                />
+                <IconButton
+                    icon="fa-solid fa-paperclip"
+                    label="Đính kèm tệp"
+                    disabled={uploading}
+                    onClick={() => {
+                        if (!hasAttachmentUploadConfig()) {
+                            setMediaError(ATTACHMENT_CONFIG_ERROR);
+                            return;
+                        }
+                        attachmentInputRef.current?.click();
+                    }}
                 />
                 <button
                     type="button"
@@ -360,7 +420,15 @@ const ConversationPane = ({
     };
 
     const handleReply = (message: UserMessage) => {
-        setReplyTo(createReplyReference(message.senderId, message.text, message.id, Boolean(message.imageUrl)));
+        setReplyTo(
+            createReplyReference(
+                message.senderId,
+                message.text,
+                message.id,
+                Boolean(message.imageUrl),
+                message.attachment,
+            ),
+        );
     };
 
     return (
