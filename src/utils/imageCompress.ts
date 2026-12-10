@@ -11,7 +11,7 @@ const BLOCKED_EXTENSIONS = new Set(['.exe', '.bat', '.cmd', '.com', '.msi', '.sc
 
 export const IMAGE_ACCEPT_TYPES = 'image/jpeg,image/png,image/gif,image/webp';
 export const ATTACHMENT_ACCEPT_TYPES =
-    '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.rar,.7z';
+    '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.rar,.7z,.mp3,.wav,.ogg,.m4a,.webm,audio/*';
 export const ATTACHMENT_CONFIG_ERROR =
     'Chưa cấu hình dịch vụ lưu tệp (VITE_SUPABASE_* hoặc VITE_CLOUDINARY_* trong .env.local).';
 

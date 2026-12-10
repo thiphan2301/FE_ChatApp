@@ -14,7 +14,8 @@ import {
     uploadImageFile,
 } from '../../utils/imageCompress';
 import { createReplyReference } from '../../utils/messageCodec';
-import { AttachmentDraftBanner } from './AttachmentParts';
+import { useVoiceRecorder } from '../../hooks/useVoiceRecorder';
+import { AttachmentDraftBanner, VoiceRecordingBanner } from './AttachmentParts';
 import { EmojiPicker } from './EmojiPicker';
 import { ImageDraftBanner } from './ImagePreviewModal';
 import { MessageList } from './MessageList';
@@ -98,7 +99,11 @@ const MessageInput = ({ offline, replyTo, onCancelReply, onSend }: MessageInputP
         textarea.style.height = `${Math.min(textarea.scrollHeight, MESSAGE_INPUT_MAX_HEIGHT_PX)}px`;
     }, [text]);
 
-    const canSend = (text.trim().length > 0 || Boolean(imageUrl) || Boolean(attachment)) && !sending && !uploading && !offline;
+    const canSend =
+        (text.trim().length > 0 || Boolean(imageUrl) || Boolean(attachment)) &&
+        !sending &&
+        !uploading &&
+        !offline;
 
     const attachImageFile = async (file: File) => {
         setMediaError(null);
@@ -144,6 +149,11 @@ const MessageInput = ({ offline, replyTo, onCancelReply, onSend }: MessageInputP
         if (file) void attachDocumentFile(file);
     };
 
+    const voice = useVoiceRecorder({
+        onRecorded: attachDocumentFile,
+        onError: setMediaError,
+    });
+
     const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
         const file = extractClipboardImage(event.clipboardData?.items);
         if (!file) return;
@@ -165,7 +175,7 @@ const MessageInput = ({ offline, replyTo, onCancelReply, onSend }: MessageInputP
 
     const submit = async () => {
         const trimmed = text.trim();
-        if ((!trimmed && !imageUrl && !attachment) || sending || uploading) return;
+        if ((!trimmed && !imageUrl && !attachment) || sending || uploading || voice.recording) return;
         const activeReply = replyTo;
         const activeImage = imageUrl;
         const activeAttachment = attachment;
@@ -235,6 +245,13 @@ const MessageInput = ({ offline, replyTo, onCancelReply, onSend }: MessageInputP
                     <span>{uploadingKind === 'image' ? 'Đang tải ảnh lên...' : 'Đang tải tệp lên...'}</span>
                 </p>
             )}
+            {voice.recording && (
+                <VoiceRecordingBanner
+                    elapsedSeconds={voice.elapsedSeconds}
+                    onCancel={voice.cancelRecording}
+                    onFinish={voice.stopRecording}
+                />
+            )}
             {imageUrl && <ImageDraftBanner imageUrl={imageUrl} onRemove={() => setImageUrl(null)} />}
             {attachment && <AttachmentDraftBanner attachment={attachment} onRemove={() => setAttachment(null)} />}
             {replyTo && <ReplyBanner replyTo={replyTo} onCancel={onCancelReply} />}
@@ -254,13 +271,13 @@ const MessageInput = ({ offline, replyTo, onCancelReply, onSend }: MessageInputP
                 <IconButton
                     icon="fa-regular fa-image"
                     label="Gửi hình ảnh"
-                    disabled={uploading}
+                    disabled={uploading || voice.recording}
                     onClick={() => fileInputRef.current?.click()}
                 />
                 <IconButton
                     icon="fa-solid fa-paperclip"
                     label="Đính kèm tệp"
-                    disabled={uploading}
+                    disabled={uploading || voice.recording}
                     onClick={() => {
                         if (!hasAttachmentUploadConfig()) {
                             setMediaError(ATTACHMENT_CONFIG_ERROR);
@@ -269,10 +286,17 @@ const MessageInput = ({ offline, replyTo, onCancelReply, onSend }: MessageInputP
                         attachmentInputRef.current?.click();
                     }}
                 />
+                <IconButton
+                    icon={voice.recording ? 'fa-solid fa-stop' : 'fa-solid fa-microphone'}
+                    label={voice.recording ? 'Dừng ghi âm' : 'Ghi âm tin nhắn thoại'}
+                    active={voice.recording}
+                    disabled={uploading}
+                    onClick={() => (voice.recording ? voice.stopRecording() : void voice.startRecording())}
+                />
                 <button
                     type="button"
                     aria-label="Gửi tin nhắn"
-                    disabled={!canSend}
+                    disabled={!canSend || voice.recording}
                     onClick={() => void submit()}
                     className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-forest-soft text-white transition hover:bg-forest-deep disabled:opacity-50"
                 >

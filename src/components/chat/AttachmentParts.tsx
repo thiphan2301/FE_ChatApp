@@ -1,5 +1,5 @@
 import type { Attachment } from '../../types';
-import { formatFileSize, getFileExtension } from '../../utils/helpers';
+import { formatDuration, formatFileSize, getFileExtension } from '../../utils/helpers';
 
 interface FileAttachmentProps {
     fileName: string;
@@ -98,3 +98,37 @@ export const AttachmentDraftBanner = ({ attachment, onRemove }: AttachmentDraftB
         </div>
     );
 };
+
+interface VoiceRecordingBannerProps {
+    elapsedSeconds: number;
+    onCancel: () => void;
+    onFinish: () => void;
+}
+
+export const VoiceRecordingBanner = ({ elapsedSeconds, onCancel, onFinish }: VoiceRecordingBannerProps) => (
+    <div
+        role="status"
+        className="mb-2 flex items-center justify-between gap-3 rounded-xl border border-line bg-paper px-3 py-2"
+    >
+        <div className="flex items-center gap-2.5 text-xs font-medium text-ink">
+            <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-danger" aria-hidden="true" />
+            <span>Đang ghi âm · {formatDuration(elapsedSeconds)}</span>
+        </div>
+        <div className="flex items-center gap-2">
+            <button
+                type="button"
+                onClick={onCancel}
+                className="rounded-lg border border-line bg-surface px-3 py-1 text-xs font-medium text-slate transition hover:text-ink"
+            >
+                Hủy
+            </button>
+            <button
+                type="button"
+                onClick={onFinish}
+                className="rounded-lg bg-forest-soft px-3 py-1 text-xs font-medium text-white transition hover:bg-forest-deep"
+            >
+                Hoàn tất
+            </button>
+        </div>
+    </div>
+);

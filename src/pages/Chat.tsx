@@ -2,7 +2,8 @@
 import React, { useCallback, useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { UserAvatar } from '../components/common/UserAvatar';
-import { AttachmentDraftBanner, AttachmentMessage } from '../components/chat/AttachmentParts';
+import { AttachmentDraftBanner, AttachmentMessage, VoiceRecordingBanner } from '../components/chat/AttachmentParts';
+import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
 import { CopyMessageButton } from '../components/chat/MessageList';
 import { EmojiPicker } from '../components/chat/EmojiPicker';
 import { ForwardDialog } from '../components/chat/ForwardDialog';
@@ -344,6 +345,43 @@ export default function Chat() {
         };
     }, [fetchMessagesForChat, sendHistoryRequest]);
 
+    const attachImageFile = async (file: File) => {
+        setSendError(null);
+        setUploadingKind('image');
+        try {
+            const uploadedUrl = await uploadImageFile(file);
+            setDraftImage(uploadedUrl);
+            inputRef.current?.focus();
+        } catch (error) {
+            setSendError(error instanceof Error ? error.message : 'Không thể tải hình ảnh.');
+        } finally {
+            setUploadingKind(null);
+        }
+    };
+
+    const attachDocumentFile = async (file: File) => {
+        if (file.type.startsWith('image/')) {
+            await attachImageFile(file);
+            return;
+        }
+        setSendError(null);
+        setUploadingKind('file');
+        try {
+            const uploaded = await uploadAttachmentFile(file);
+            setDraftAttachment(uploaded);
+            inputRef.current?.focus();
+        } catch (error) {
+            setSendError(error instanceof Error ? error.message : 'Không thể tải tệp lên.');
+        } finally {
+            setUploadingKind(null);
+        }
+    };
+
+    const voice = useVoiceRecorder({
+        onRecorded: attachDocumentFile,
+        onError: setSendError,
+    });
+
     useEffect(
         () =>
             subscribeChatEvents((event) => {
@@ -384,6 +422,7 @@ export default function Chat() {
         setReplyTo(null);
         setDraftImage(null);
         setDraftAttachment(null);
+        if (voice.recording) voice.cancelRecording();
         setSendError(null);
         setSelectedChat(chat);
         selectedChatRef.current = chat;
@@ -436,38 +475,6 @@ export default function Chat() {
         jumpTimerRef.current = window.setTimeout(() => setJumpHighlightId(null), 1500);
     };
 
-    const attachImageFile = async (file: File) => {
-        setSendError(null);
-        setUploadingKind('image');
-        try {
-            const uploadedUrl = await uploadImageFile(file);
-            setDraftImage(uploadedUrl);
-            inputRef.current?.focus();
-        } catch (error) {
-            setSendError(error instanceof Error ? error.message : 'Không thể tải hình ảnh.');
-        } finally {
-            setUploadingKind(null);
-        }
-    };
-
-    const attachDocumentFile = async (file: File) => {
-        if (file.type.startsWith('image/')) {
-            await attachImageFile(file);
-            return;
-        }
-        setSendError(null);
-        setUploadingKind('file');
-        try {
-            const uploaded = await uploadAttachmentFile(file);
-            setDraftAttachment(uploaded);
-            inputRef.current?.focus();
-        } catch (error) {
-            setSendError(error instanceof Error ? error.message : 'Không thể tải tệp lên.');
-        } finally {
-            setUploadingKind(null);
-        }
-    };
-
     const appendOptimisticMessage = (targetName: string, wireText: string) => {
         localCounterRef.current += 1;
         const localId = `local-${Date.now()}-${localCounterRef.current}`;
@@ -493,7 +500,7 @@ export default function Chat() {
     const handleSendMessage = (e: React.FormEvent) => {
         e.preventDefault();
         const trimmed = inputText.trim();
-        if ((!trimmed && !draftImage && !draftAttachment) || !selectedChat || uploadingMedia) return;
+        if ((!trimmed && !draftImage && !draftAttachment) || !selectedChat || uploadingMedia || voice.recording) return;
         if (!wsService.isConnected()) {
             setSendError('Mất kết nối tới máy chủ. Tin nhắn chưa được gửi; vui lòng thử lại.');
             return;
@@ -515,6 +522,7 @@ export default function Chat() {
         setReplyTo(null);
         setDraftImage(null);
         setDraftAttachment(null);
+        if (voice.recording) voice.cancelRecording();
         setSendError(null);
     };
 
@@ -855,6 +863,13 @@ export default function Chat() {
                                     <span>{uploadingKind === 'image' ? 'Đang tải ảnh lên...' : 'Đang tải tệp lên...'}</span>
                                 </p>
                             )}
+                            {voice.recording && (
+                                <VoiceRecordingBanner
+                                    elapsedSeconds={voice.elapsedSeconds}
+                                    onCancel={voice.cancelRecording}
+                                    onFinish={voice.stopRecording}
+                                />
+                            )}
                             {draftImage && <ImageDraftBanner imageUrl={draftImage} onRemove={() => setDraftImage(null)} />}
                             {draftAttachment && (
                                 <AttachmentDraftBanner
@@ -901,7 +916,7 @@ export default function Chat() {
                                     type="button"
                                     aria-label="Gửi hình ảnh"
                                     title="Gửi hình ảnh"
-                                    disabled={uploadingMedia}
+                                    disabled={uploadingMedia || voice.recording}
                                     onClick={() => fileInputRef.current?.click()}
                                     className="text-slate hover:text-forest-soft disabled:opacity-50 cursor-pointer"
                                 >
@@ -911,7 +926,7 @@ export default function Chat() {
                                     type="button"
                                     aria-label="Đính kèm tệp"
                                     title="Đính kèm tệp"
-                                    disabled={uploadingMedia}
+                                    disabled={uploadingMedia || voice.recording}
                                     onClick={() => {
                                         if (!hasAttachmentUploadConfig()) {
                                             setSendError(ATTACHMENT_CONFIG_ERROR);
@@ -924,9 +939,19 @@ export default function Chat() {
                                     <i className="fa-solid fa-paperclip"></i>
                                 </button>
                                 <button
+                                    type="button"
+                                    aria-label={voice.recording ? 'Dừng ghi âm' : 'Ghi âm tin nhắn thoại'}
+                                    title={voice.recording ? 'Dừng ghi âm' : 'Ghi âm tin nhắn thoại'}
+                                    disabled={uploadingMedia}
+                                    onClick={() => (voice.recording ? voice.stopRecording() : void voice.startRecording())}
+                                    className={`disabled:opacity-50 cursor-pointer ${voice.recording ? 'text-danger' : 'text-slate hover:text-forest-soft'}`}
+                                >
+                                    <i className={voice.recording ? 'fa-solid fa-stop' : 'fa-solid fa-microphone'}></i>
+                                </button>
+                                <button
                                     type="submit"
                                     aria-label="Gửi tin nhắn"
-                                    disabled={uploadingMedia}
+                                    disabled={uploadingMedia || voice.recording}
                                     className="w-8 h-8 rounded-full bg-forest-soft text-white flex items-center justify-center hover:bg-forest-deep disabled:opacity-50 transition cursor-pointer shrink-0"
                                 >
                                     <i className="fa-solid fa-arrow-up text-xs"></i>
