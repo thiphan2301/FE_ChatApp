@@ -42,8 +42,8 @@ const MemberList = ({ members, roomName, canInvite, onSelectMember }: MemberList
                             </span>
                         )}
                         <IconButton
-                            icon="fa-solid fa-user-plus"
-                            label="Sao chép tên phòng để mời thành viên"
+                            icon="fa-solid fa-link"
+                            label="Sao chép tên phòng để người khác tham gia"
                             onClick={() => void copyRoomName()}
                             className="h-7 w-7 text-forest-soft"
                         />

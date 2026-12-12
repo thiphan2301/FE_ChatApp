@@ -41,8 +41,9 @@ interface RawUserListItem {
 }
 
 interface RawRoomMember {
-    id: number;
-    name: string;
+    id?: number | string;
+    name?: string;
+    username?: string;
 }
 
 interface RawRoomMessage {
@@ -56,8 +57,10 @@ interface RawRoomMessage {
 
 interface RawRoomData {
     name?: string;
-    user?: RawRoomMember[];
-    chatMess?: RawRoomMessage[];
+    user?: RawRoomMember[] | RawRoomMember | string[] | null;
+    users?: RawRoomMember[] | RawRoomMember | string[] | null;
+    members?: RawRoomMember[] | RawRoomMember | string[] | null;
+    chatMess?: RawRoomMessage[] | null;
 }
 
 interface RoomPrefs {
@@ -181,18 +184,57 @@ const toUserMessage = (raw: RawRoomMessage): UserMessage => {
 const byTimeAscending = (first: UserMessage, second: UserMessage): number =>
     parseDateTime(first.sentAt).getTime() - parseDateTime(second.sentAt).getTime();
 
-const toMessages = (rawMessages: RawRoomMessage[] = []): UserMessage[] =>
-    rawMessages.map(toUserMessage).sort(byTimeAscending);
+const toMessages = (rawMessages: RawRoomMessage[] | null | undefined = []): UserMessage[] =>
+    (Array.isArray(rawMessages) ? rawMessages : []).map(toUserMessage).sort(byTimeAscending);
 
-const toMembers = (rawMembers: RawRoomMember[] = []): ConversationMember[] =>
-    [...rawMembers]
-        .sort((first, second) => first.id - second.id)
-        .map((member, index) => ({
-            id: member.name,
-            name: member.name,
-            role: index === 0 ? 'admin' : 'member',
-            online: false,
-        }));
+const getMemberName = (member: RawRoomMember | string): string => {
+    if (!member) return '';
+    if (typeof member === 'string') return member.trim();
+    return (member.name ?? member.username ?? '').trim();
+};
+
+const normalizeMembers = (
+    rawMembers: RawRoomMember[] | RawRoomMember | string[] | null | undefined,
+): RawRoomMember[] =>
+    Array.isArray(rawMembers)
+        ? rawMembers
+            .filter((member): member is RawRoomMember | string => member !== null && member !== undefined)
+            .map((member) =>
+                typeof member === 'string'
+                    ? { name: member }
+                    : member,
+            )
+        : rawMembers
+            ? typeof rawMembers === 'string'
+                ? [{ name: rawMembers }]
+                : [rawMembers]
+            : [];
+
+const toMembers = (
+    rawMembers: RawRoomMember[] | RawRoomMember | string[] | null | undefined,
+    chatMessages: RawRoomMessage[] | null | undefined = [],
+): ConversationMember[] => {
+    const names = new Map<string, string>();
+    normalizeMembers(rawMembers).forEach((member) => {
+        const name = getMemberName(member);
+        if (name) names.set(name.toLowerCase(), name);
+    });
+    (Array.isArray(chatMessages) ? chatMessages : []).forEach((message) => {
+        const name = message.name?.trim();
+        if (name) names.set(name.toLowerCase(), name);
+    });
+    if (names.size === 0) {
+        const username = getUsername();
+        if (username) names.set(username.toLowerCase(), username);
+    }
+
+    return [...names.values()].map((name, index) => ({
+        id: name,
+        name,
+        role: index === 0 ? 'admin' : 'member',
+        online: false,
+    }));
+};
 
 const toSummary = (raw: RawUserListItem, prefs: RoomPrefs): ConversationSummary => ({
     id: raw.name,
@@ -251,6 +293,7 @@ export const getConversation = async (roomId: string): Promise<Conversation> => 
     const room = (response.data ?? {}) as RawRoomData;
     const prefs = readPrefs();
     const messages = toMessages(room.chatMess);
+    const rawMembers = room.user ?? room.users ?? room.members;
     return {
         id: roomId,
         type: 'group',
@@ -258,7 +301,7 @@ export const getConversation = async (roomId: string): Promise<Conversation> => 
         description: DEFAULT_ROOM_PREVIEW,
         muted: prefs.mutedIds.includes(roomId),
         currentUserId: getUsername(),
-        members: toMembers(room.user),
+        members: toMembers(rawMembers, room.chatMess),
         messages,
         hasMoreMessages: (room.chatMess ?? []).length >= MESSAGE_PAGE_SIZE,
         sharedPhotos: extractSharedPhotos(messages),

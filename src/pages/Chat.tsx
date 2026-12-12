@@ -3,6 +3,7 @@ import React, { useCallback, useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { UserAvatar } from '../components/common/UserAvatar';
 import { CopyMessageButton } from '../components/chat/MessageList';
+import { EmojiPicker } from '../components/chat/EmojiPicker';
 import { ForwardDialog } from '../components/chat/ForwardDialog';
 import { ImageDraftBanner, ImagePreviewModal } from '../components/chat/ImagePreviewModal';
 import { ReplyBanner, ReplyQuote } from '../components/chat/ReplyParts';
@@ -260,6 +261,38 @@ export default function Chat() {
                         }
                         if (senderName) {
                             setOnlineUsers(prev => ({ ...prev, [senderName]: true }));
+                        }
+                        if (raw.type !== 1) {
+                            const currentUser = localStorage.getItem('username') || '';
+                            const partnerName =
+                                senderName && senderName !== currentUser
+                                    ? senderName
+                                    : typeof raw.to === 'string' && raw.to !== currentUser
+                                        ? raw.to
+                                        : null;
+                            if (partnerName) {
+                                showChat(partnerName);
+                                setChatList((current) => {
+                                    const existing = current.find(
+                                        (chat) =>
+                                            chat.type === 0 &&
+                                            typeof chat.name === 'string' &&
+                                            chat.name.toLowerCase() === partnerName.toLowerCase(),
+                                    );
+                                    if (existing) {
+                                        return [
+                                            existing,
+                                            ...current.filter(
+                                                (chat) =>
+                                                    chat.type !== 0 ||
+                                                    typeof chat.name !== 'string' ||
+                                                    chat.name.toLowerCase() !== partnerName.toLowerCase(),
+                                            ),
+                                        ];
+                                    }
+                                    return [{ name: partnerName, type: 0, actionTime: raw.createAt || '' }, ...current];
+                                });
+                            }
                         }
                     }
                 } else if (response.event === 'CHECK_USER_ONLINE') {
@@ -713,6 +746,19 @@ export default function Chat() {
                                     placeholder="Nhắn gì đó nhé..."
                                     className="flex-1 bg-transparent border-none outline-none text-sm text-gray-700 placeholder-gray-400"
                                 />
+                                <EmojiPicker
+                                    onSelect={(emoji) => {
+                                        const input = inputRef.current;
+                                        const start = input?.selectionStart ?? inputText.length;
+                                        const end = input?.selectionEnd ?? inputText.length;
+                                        const nextText = `${inputText.slice(0, start)}${emoji}${inputText.slice(end)}`;
+                                        setInputText(nextText);
+                                        requestAnimationFrame(() => {
+                                            input?.focus();
+                                            input?.setSelectionRange(start + emoji.length, start + emoji.length);
+                                        });
+                                    }}
+                                />
                                 <button
                                     type="button"
                                     aria-label="Gửi hình ảnh"
@@ -756,6 +802,20 @@ export default function Chat() {
                         await forwardMessage(target, forwardMsg.text, options);
                         if (isActiveChat) {
                             appendOptimisticMessage(target.id, encodeMessagePayload(forwardMsg.text, options));
+                        }
+                        if (target.type === 'direct') {
+                            showChat(target.id);
+                            setChatList((current) => {
+                                const existing = current.some(
+                                    (chat) =>
+                                        chat.type === 0 &&
+                                        typeof chat.name === 'string' &&
+                                        chat.name.toLowerCase() === target.id.toLowerCase(),
+                                );
+                                return existing
+                                    ? current
+                                    : [{ name: target.id, type: 0, actionTime: '' }, ...current];
+                            });
                         }
                     }}
                     onClose={() => setForwardMsg(null)}
