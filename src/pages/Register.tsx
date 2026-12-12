@@ -270,7 +270,7 @@ export default function Register() {
                   ? 'bg-[#2D5A45] border-[#2D5A45]'
                   : 'bg-white border-[#D9D4CC] group-hover:border-[#2D5A45]'
               }`}
-              onClick={() => setAgreeTerms(!agreeTerms)}
+              aria-hidden="true"
             >
               {agreeTerms && (
                 <svg className="w-2.5 h-2.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
