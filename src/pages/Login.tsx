@@ -171,7 +171,7 @@ export default function Login() {
                     ? 'bg-[#2D5A45] border-[#2D5A45]'
                     : 'bg-white border-[#D9D4CC] group-hover:border-[#2D5A45]'
                 }`}
-                onClick={() => setRememberMe(!rememberMe)}
+                aria-hidden="true"
               >
                 {rememberMe && (
                   <svg className="w-2.5 h-2.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
