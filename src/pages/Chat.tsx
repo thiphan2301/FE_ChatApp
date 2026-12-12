@@ -416,6 +416,10 @@ export default function Chat() {
         e.preventDefault();
         const trimmed = inputText.trim();
         if ((!trimmed && !draftImage) || !selectedChat || uploadingImage) return;
+        if (!wsService.isConnected()) {
+            setSendError('Mất kết nối tới máy chủ. Tin nhắn chưa được gửi; vui lòng thử lại.');
+            return;
+        }
 
         const wireText = encodeMessagePayload(trimmed, {
             ...(replyTo ? { replyTo } : {}),
