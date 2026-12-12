@@ -11,6 +11,7 @@ export interface ServerResponse {
 
 type MessageListener = (data: ServerResponse) => void;
 type OpenListener = () => void;
+type CloseListener = () => void;
 
 class WebSocketService {
     private ws: WebSocket | null = null;
@@ -18,23 +19,24 @@ class WebSocketService {
     private listeners: MessageListener[] = [];
     private handlers: Map<string, MessageListener[]> = new Map();
     private onOpenCallbacks: OpenListener[] = [];
+    private closeListeners: CloseListener[] = [];
     private hasConnectedBefore = false;
+    private shouldReconnect = false;
+    private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
 
     // Mở kết nối WebSocket
     public connect(): void {
+        this.shouldReconnect = true;
         // Nếu đã kết nối rồi thì không kết nối lại nữa
         if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) {
             return;
         }
-        this.ws = new WebSocket(this.url);
+        const socket = new WebSocket(this.url);
+        this.ws = socket;
 
-        this.ws.onopen = () => {
+        socket.onopen = () => {
             console.log('Đã kết nối thành công tới WebSocket server');
-            // khi connect thành công, chạy các hàm đang chờ
-            this.onOpenCallbacks.forEach((cb) => cb());
-            this.onOpenCallbacks = [];
-
             // kết nối lại sau khi bị rớt mạng thì phải đăng nhập lại bằng RE_LOGIN
             const isReconnect = this.hasConnectedBefore;
             this.hasConnectedBefore = true;
@@ -42,10 +44,15 @@ class WebSocketService {
             if (isReconnect && session) {
                 this.sendMessage('RE_LOGIN', { user: session.username, code: session.code });
             }
+
+            // Gửi xác thực trước các callback đang chờ để giữ thứ tự gói tin.
+            const callbacks = this.onOpenCallbacks;
+            this.onOpenCallbacks = [];
+            callbacks.forEach((cb) => cb());
         };
 
         // Khi nhận được dữ liệu từ server gửi về
-        this.ws.onmessage = (event: MessageEvent) => {
+        socket.onmessage = (event: MessageEvent) => {
             try {
                 const response: ServerResponse = JSON.parse(event.data);
                 // Bắn dữ liệu đó cho tất cả các component đang lắng nghe
@@ -67,10 +74,17 @@ class WebSocketService {
             }
         };
 
-        this.ws.onclose = () => {
+        socket.onclose = () => {
+            if (this.ws !== socket) return;
             console.log('Mất kết nối WebSocket, đang thử kết nối lại sau 3 giây');
             this.ws = null;
-            setTimeout(() => this.connect(), 3000);
+            this.closeListeners.forEach((callback) => callback());
+            if (this.shouldReconnect) {
+                this.reconnectTimer = setTimeout(() => {
+                    this.reconnectTimer = null;
+                    this.connect();
+                }, 3000);
+            }
         };
     }
     public isConnected(): boolean {
@@ -108,6 +122,13 @@ class WebSocketService {
         // return về hàm hủy lắng nghe để dọn dẹp bộ nhớ khi tắt component
         return () => {
             this.listeners = this.listeners.filter((cb) => cb !== callback);
+        };
+    }
+
+    public addCloseListener(callback: CloseListener): () => void {
+        this.closeListeners.push(callback);
+        return () => {
+            this.closeListeners = this.closeListeners.filter((listener) => listener !== callback);
         };
     }
 
@@ -166,13 +187,18 @@ class WebSocketService {
     }
 
     public logout(): void {
+        this.shouldReconnect = false;
+        if (this.reconnectTimer !== null) {
+            clearTimeout(this.reconnectTimer);
+            this.reconnectTimer = null;
+        }
+        const socket = this.ws;
+        this.ws = null;
         localStorage.removeItem('username');
         localStorage.removeItem('re_login_code');
         sessionStorage.removeItem('username');
         sessionStorage.removeItem('re_login_code');
-        this.ws?.close();
-        this.ws = null;
-        this.listeners = [];
+        socket?.close();
         this.handlers.clear();
     }
 }

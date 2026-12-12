@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
     archiveConversation,
     createRoom,
@@ -139,28 +139,6 @@ export const useChat = () => {
     const offline = useOffline();
     const wasOffline = useRef(false);
     const pagesRef = useRef<Record<string, number>>({});
-    const roomMessagesCache = useRef<Record<string, UserMessage[]>>({});
-    const roomSharedPhotosCache = useRef<Record<string, SharedPhoto[]>>({});
-
-    const mergeMessages = useCallback((roomId: string, incoming: UserMessage[], prepend = false): UserMessage[] => {
-        const cached = roomMessagesCache.current[roomId] ?? [];
-        const merged = prepend
-            ? [...incoming, ...cached]
-            : [...cached, ...incoming];
-        const unique = merged.filter(
-            (message, index, items) =>
-                items.findIndex((item) => item.id === message.id) === index,
-        );
-        return unique.sort(
-            (first, second) =>
-                parseDateTime(first.sentAt).getTime() - parseDateTime(second.sentAt).getTime(),
-        );
-    }, []);
-
-    const cacheMessages = useCallback((roomId: string, messages: UserMessage[], prepend = false): void => {
-        roomMessagesCache.current[roomId] = mergeMessages(roomId, messages, prepend);
-    }, [mergeMessages]);
-
     const list = summaries.data ?? [];
     const chosenId = list.some((item) => item.id === selectedId)
         ? selectedId
@@ -174,19 +152,6 @@ export const useChat = () => {
         pagesRef.current[activeId] = 1;
         const unreadAtOpen = list.find((item) => item.id === activeId)?.unreadCount ?? 0;
         const data = await getConversation(activeId);
-        const cachedMessages = roomMessagesCache.current[activeId];
-        if (cachedMessages) {
-            const merged = mergeMessages(activeId, data.messages, false);
-            data.messages = merged;
-            data.sharedPhotos = mergeSharedPhotos(
-                roomSharedPhotosCache.current[activeId] ?? data.sharedPhotos,
-                data.messages,
-                false,
-            );
-        } else {
-            cacheMessages(activeId, data.messages);
-        }
-        roomSharedPhotosCache.current[activeId] = data.sharedPhotos;
         return { ...data, firstUnreadMessageId: findFirstUnreadId(data.messages, unreadAtOpen) };
     }, activeId ?? 'none');
 
@@ -247,12 +212,6 @@ export const useChat = () => {
             subscribeChatEvents((event) => {
                 if (event.type === 'message') {
                     const { message, fromMe } = event;
-                    cacheMessages(event.roomId, [message]);
-                    roomSharedPhotosCache.current[event.roomId] = mergeSharedPhotos(
-                        roomSharedPhotosCache.current[event.roomId] ?? [],
-                        [message],
-                        true,
-                    );
                     if (event.roomId === activeId) {
                         updateConversation((current) =>
                             current && !current.messages.some((item) => item.id === message.id)
@@ -281,14 +240,6 @@ export const useChat = () => {
                     );
                 }
                 if (event.type === 'sendError') {
-                    roomMessagesCache.current[event.roomId] =
-                        (roomMessagesCache.current[event.roomId] ?? []).filter(
-                            (message) => message.id !== event.messageId,
-                        );
-                    roomSharedPhotosCache.current[event.roomId] =
-                        (roomSharedPhotosCache.current[event.roomId] ?? []).filter(
-                            (photo) => photo.id !== event.messageId,
-                        );
                     updateConversation((current) =>
                         current
                             ? {
@@ -301,7 +252,7 @@ export const useChat = () => {
                     setNotice(event.reason);
                 }
             }),
-        [activeId, cacheMessages, updateConversation, updateSummaries],
+        [activeId, updateConversation, updateSummaries],
     );
 
     const selectConversation = (id: string) => {
@@ -319,12 +270,6 @@ export const useChat = () => {
         if (!activeId) return false;
         try {
             const message = await sendMessage(activeId, text, options);
-            cacheMessages(activeId, [message]);
-            roomSharedPhotosCache.current[activeId] = mergeSharedPhotos(
-                roomSharedPhotosCache.current[activeId] ?? [],
-                [message],
-                true,
-            );
             setNotice(null);
             updateConversation((current) =>
                 current
@@ -358,12 +303,6 @@ export const useChat = () => {
         try {
             const { messages, hasMore } = await getOlderMessages(activeId, nextPage);
             pagesRef.current[activeId] = nextPage;
-            cacheMessages(activeId, messages, true);
-            roomSharedPhotosCache.current[activeId] = mergeSharedPhotos(
-                roomSharedPhotosCache.current[activeId] ?? [],
-                messages,
-                false,
-            );
             updateConversation((current) =>
                 current && current.id === activeId
                     ? {
@@ -417,8 +356,6 @@ export const useChat = () => {
             setNotice(error instanceof Error ? error.message : LEAVE_FAILED_MESSAGE);
             return;
         }
-        delete roomMessagesCache.current[id];
-        delete roomSharedPhotosCache.current[id];
         updateSummaries((current) => current.filter((item) => item.id !== id));
         if (id === activeId) setSelectedId(nextRoomId(id));
         setNotice(null);

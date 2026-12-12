@@ -21,6 +21,7 @@ const SEND_CONFIRM_WINDOW_MS = 10000;
 const MAX_PRESENCE_CHECKS = 30;
 const DEFAULT_ROOM_PREVIEW = 'Phòng chat nhóm';
 const PREFS_STORAGE_PREFIX = 'chat-app.rooms.';
+const ROOM_MESSAGES_CACHE = new Map<string, UserMessage[]>();
 
 const GENERIC_ERROR = 'Có lỗi xảy ra. Vui lòng thử lại.';
 const TIMEOUT_ERROR = 'Yêu cầu quá thời gian chờ. Vui lòng thử lại.';
@@ -78,6 +79,31 @@ interface PendingSend {
 
 const getUsername = (): string => wsService.getSession()?.username ?? '';
 
+const getRoomCacheKey = (roomId: string): string => `${getUsername().toLowerCase()}:${roomId}`;
+
+const mergeRoomMessages = (
+    roomId: string,
+    messages: UserMessage[],
+): UserMessage[] => {
+    const key = getRoomCacheKey(roomId);
+    const merged = new Map((ROOM_MESSAGES_CACHE.get(key) ?? []).map((message) => [message.id, message]));
+    messages.forEach((message) => merged.set(message.id, message));
+    const result = [...merged.values()].sort(
+        (first, second) =>
+            parseDateTime(first.sentAt).getTime() - parseDateTime(second.sentAt).getTime(),
+    );
+    ROOM_MESSAGES_CACHE.set(key, result);
+    return result;
+};
+
+const removeCachedRoomMessage = (roomId: string, messageId: string): void => {
+    const key = getRoomCacheKey(roomId);
+    ROOM_MESSAGES_CACHE.set(
+        key,
+        (ROOM_MESSAGES_CACHE.get(key) ?? []).filter((message) => message.id !== messageId),
+    );
+};
+
 const toErrorMessage = (serverMessage?: string): string =>
     (serverMessage && ERROR_MESSAGES[serverMessage]) || GENERIC_ERROR;
 
@@ -104,16 +130,20 @@ export const resetChatSession = (): void => {
 
 const waitForSession = (): Promise<void> => {
     if (sessionConfirmed) return Promise.resolve();
-    return new Promise((resolve) => {
-        const finish = () => {
+    return new Promise((resolve, reject) => {
+        const finish = (error?: Error) => {
             clearTimeout(timer);
             removeListener();
-            resolve();
+            if (error) reject(error);
+            else resolve();
         };
         const removeListener = wsService.addListener((response) => {
             if (isSessionSuccess(response)) finish();
         });
-        const timer = setTimeout(finish, SESSION_WAIT_MS);
+        const timer = setTimeout(
+            () => finish(new Error('Không thể xác thực phiên. Vui lòng đăng nhập lại.')),
+            SESSION_WAIT_MS,
+        );
     });
 };
 
@@ -292,7 +322,7 @@ export const getConversation = async (roomId: string): Promise<Conversation> => 
     const response = await request('GET_ROOM_CHAT_MES', { name: roomId, page: 1 });
     const room = (response.data ?? {}) as RawRoomData;
     const prefs = readPrefs();
-    const messages = toMessages(room.chatMess);
+    const messages = mergeRoomMessages(roomId, toMessages(room.chatMess));
     const rawMembers = room.user ?? room.users ?? room.members;
     return {
         id: roomId,
@@ -314,8 +344,10 @@ export const getOlderMessages = async (
 ): Promise<{ messages: UserMessage[]; hasMore: boolean }> => {
     const response = await request('GET_ROOM_CHAT_MES', { name: roomId, page });
     const room = (response.data ?? {}) as RawRoomData;
+    const messages = toMessages(room.chatMess);
+    mergeRoomMessages(roomId, messages);
     return {
-        messages: toMessages(room.chatMess),
+        messages,
         hasMore: (room.chatMess ?? []).length >= MESSAGE_PAGE_SIZE,
     };
 };
@@ -381,6 +413,7 @@ const handleIncomingRoomMessage = (raw: RawRoomMessage & { to: string }): void =
         }
     }
     const message = toUserMessage({ ...raw, createAt: undefined });
+    mergeRoomMessages(roomId, [message]);
     const prefs = readPrefs();
     const isViewing = roomId === activeRoomId && !document.hidden;
     if (!fromMe && !isViewing) prefs.unread[roomId] = (prefs.unread[roomId] ?? 0) + 1;
@@ -402,8 +435,9 @@ const handleServerEvent = (response: ServerResponse): void => {
     if (response.event !== 'SEND_CHAT') return;
     if (response.status === 'error') {
         prunePendingSends();
-        const failed = pendingSends.pop();
+        const failed = pendingSends.shift();
         if (failed) {
+            removeCachedRoomMessage(failed.roomId, failed.messageId);
             emit({ type: 'sendError', roomId: failed.roomId, messageId: failed.messageId, reason: toErrorMessage(response.mes) });
         }
         return;
@@ -412,7 +446,14 @@ const handleServerEvent = (response: ServerResponse): void => {
     if (raw && raw.type === ROOM_TYPE && raw.to) handleIncomingRoomMessage({ ...raw, to: raw.to });
 };
 
-export const startRealtime = (): (() => void) => wsService.addListener(handleServerEvent);
+export const startRealtime = (): (() => void) => {
+    const removeMessageListener = wsService.addListener(handleServerEvent);
+    const removeCloseListener = wsService.addCloseListener(markSessionStale);
+    return () => {
+        removeMessageListener();
+        removeCloseListener();
+    };
+};
 
 export const sendMessage = async (
     roomId: string,
@@ -422,6 +463,7 @@ export const sendMessage = async (
     if (!wsService.isConnected()) throw new Error(DISCONNECTED_ERROR);
     const wireText = encodeMessagePayload(text, options);
     const message = toUserMessage({ name: getUsername(), mes: wireText });
+    mergeRoomMessages(roomId, [message]);
     prunePendingSends();
     pendingSends.push({
         roomId,
@@ -502,6 +544,7 @@ export const joinRoom = async (name: string): Promise<ConversationSummary> =>
 
 export const leaveConversation = async (roomId: string): Promise<void> => {
     await request('OUT_ROOM', { name: roomId });
+    ROOM_MESSAGES_CACHE.delete(getRoomCacheKey(roomId));
     const prefs = readPrefs();
     delete prefs.unread[roomId];
     prefs.mutedIds = prefs.mutedIds.filter((id) => id !== roomId);
