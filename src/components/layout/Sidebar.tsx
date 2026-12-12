@@ -79,12 +79,12 @@ export const Sidebar: React.FC = () => {
                     type="button"
                     onClick={() => navigate('/chat')}
                     aria-label="ChatApp - Tin nhắn"
-                    className="relative h-12 w-[68px] overflow-hidden rounded-lg bg-white"
+                    className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl bg-white shadow-sm"
                 >
                     <img
                         src={logo}
                         alt=""
-                        className="absolute left-1/2 top-1/2 h-36 w-36 max-w-none -translate-x-1/2 -translate-y-1/2"
+                        className="h-full w-full object-contain"
                     />
                 </button>
 
