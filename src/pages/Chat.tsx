@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useCallback, useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { UserAvatar } from '../components/common/UserAvatar';
 import { CopyMessageButton } from '../components/chat/MessageList';
@@ -9,7 +9,7 @@ import { ReplyBanner, ReplyQuote } from '../components/chat/ReplyParts';
 import type { ForwardTarget, ReplyReference } from '../types';
 import { wsService, type ServerResponse } from '../services/websocketService';
 import { getHiddenChats, hideChat, showChat } from '../utils/hiddenChats';
-import { normalizeText } from '../utils/helpers';
+import { normalizeText, parseDateTime } from '../utils/helpers';
 import { extractClipboardImage, IMAGE_ACCEPT_TYPES, uploadImageFile } from '../utils/imageCompress';
 import { createReplyReference, decodeMessagePayload, encodeMessagePayload } from '../utils/messageCodec';
 import { forwardMessage } from '../services/chatService';
@@ -53,10 +53,25 @@ export default function Chat() {
     const jumpTimerRef = useRef<number | null>(null);
     const localCounterRef = useRef(0);
     const pendingSendsRef = useRef<{ to: string; mes: string; localId: string; expiresAt: number }[]>([]);
+    const chatSelectionRef = useRef(0);
+    const activeHistoryRequestRef = useRef<{ chat: any; page: number; selection: number } | null>(null);
+    const queuedHistoryRequestsRef = useRef<{ chat: any; page: number; selection: number }[]>([]);
     const lastMessageKeyRef = useRef<string | null>(null);
 
     const getChatMessageId = (msg: any, index: number): string =>
         msg.id !== undefined && msg.id !== null ? String(msg.id) : (msg._localId || `msg-${index}`);
+
+    const sortMessagesByTime = (items: any[]): any[] => {
+        const timestamps = items.map((message) =>
+            typeof message.createAt === 'string' ? parseDateTime(message.createAt).getTime() : Number.NaN,
+        );
+        if (timestamps.some((timestamp) => !Number.isFinite(timestamp))) return items;
+
+        return items
+            .map((message, index) => ({ message, index, timestamp: timestamps[index] }))
+            .sort((first, second) => first.timestamp - second.timestamp || first.index - second.index)
+            .map(({ message }) => message);
+    };
 
     // hàm nhảy xuống dưới cùng cuôc trò truyện
     const scrollToBottomInstant = () => {
@@ -83,19 +98,33 @@ export default function Chat() {
         if (jumpTimerRef.current !== null) window.clearTimeout(jumpTimerRef.current);
     }, []);
 
-    // hàm lấy lịch sử tin nhắn
-    const fetchMessagesForChat = (chat: any, page: number = 1) => {
-        if (chat.type === 1) {
-            wsService.sendMessage('GET_ROOM_CHAT_MES', { name: chat.name, page });
+    const sendHistoryRequest = useCallback((request: { chat: any; page: number; selection: number }) => {
+        activeHistoryRequestRef.current = request;
+        const event = request.chat.type === 1 ? 'GET_ROOM_CHAT_MES' : 'GET_PEOPLE_CHAT_MES';
+        wsService.sendMessage(event, { name: request.chat.name, page: request.page });
+    }, []);
+
+    const fetchMessagesForChat = useCallback((chat: any, page: number = 1) => {
+        const request = { chat, page, selection: chatSelectionRef.current };
+        const activeRequest = activeHistoryRequestRef.current;
+
+        if (activeRequest) {
+            queuedHistoryRequestsRef.current = queuedHistoryRequestsRef.current.filter(
+                (queued) =>
+                    queued.chat.name === chat.name &&
+                    queued.chat.type === chat.type &&
+                    queued.selection === request.selection,
+            );
+            queuedHistoryRequestsRef.current.push(request);
         } else {
-            wsService.sendMessage('GET_PEOPLE_CHAT_MES', { name: chat.name, page });
+            sendHistoryRequest(request);
         }
 
         // Kiểm tra online nếu là chat 1-1
         if (chat.type === 0) {
             wsService.sendMessage('CHECK_USER_ONLINE', { user: chat.name });
         }
-    };
+    }, [sendHistoryRequest]);
 
     // Hàm load thêm tin nhắn cũ
     const handleLoadMore = () => {
@@ -116,6 +145,41 @@ export default function Chat() {
         });
 
         const removeListener = wsService.addListener((response: ServerResponse) => {
+            if (response.event === 'GET_PEOPLE_CHAT_MES' || response.event === 'GET_ROOM_CHAT_MES') {
+                const request = activeHistoryRequestRef.current;
+                const expectedEvent =
+                    request?.chat.type === 1 ? 'GET_ROOM_CHAT_MES' : 'GET_PEOPLE_CHAT_MES';
+
+                if (!request || response.event !== expectedEvent) return;
+
+                activeHistoryRequestRef.current = null;
+                const activeChat = selectedChatRef.current;
+                const isCurrentChat =
+                    activeChat?.name === request.chat.name &&
+                    activeChat?.type === request.chat.type &&
+                    chatSelectionRef.current === request.selection;
+
+                if (response.status === 'success' && isCurrentChat) {
+                    let msgData = response.data;
+                    if (msgData && typeof msgData === 'object' && 'chatMess' in msgData) {
+                        msgData = (msgData as any).chatMess;
+                    }
+
+                    const newMessages = sortMessagesByTime(Array.isArray(msgData) ? msgData : []);
+                    if (request.page === 1) {
+                        setMessages(newMessages);
+                    } else {
+                        setMessages((prev) => [...newMessages, ...prev]);
+                    }
+
+                    setHasMore(newMessages.length >= 50);
+                }
+
+                const nextRequest = queuedHistoryRequestsRef.current.shift();
+                if (nextRequest) sendHistoryRequest(nextRequest);
+                return;
+            }
+
             if (response.status === 'success') {
                 if (response.event === 'GET_USER_LIST') {
                     // ktra dl an toàn tránh lỗi
@@ -161,33 +225,12 @@ export default function Chat() {
                             : displayList[0];
 
                         if (targetChat) {
+                            chatSelectionRef.current += 1;
                             setSelectedChat(targetChat);
                             selectedChatRef.current = targetChat;
                             fetchMessagesForChat(targetChat);
                             chatTargetRef.current = null;
                         }
-                    }
-                } else if (response.event === 'GET_PEOPLE_CHAT_MES' || response.event === 'GET_ROOM_CHAT_MES') {
-                    // Đảm bảo dữ liệu nhận về là mảng
-                    let msgData = response.data;
-                    if (msgData && typeof msgData === 'object' && 'chatMess' in msgData) {
-                        msgData = (msgData as any).chatMess;
-                    }
-
-                    const newMessages = Array.isArray(msgData) ? msgData : [];
-
-                    if (currentPageRef.current === 1) {
-                        setMessages(newMessages);
-                    } else {
-                        // Nối tin nhắn cũ vào đầu danh sách
-                        setMessages((prev) => [...newMessages, ...prev]);
-                    }
-
-                    // Nếu nhận về ít hơn 50 tin thì nghĩa là hết tin nhắn cũ
-                    if (newMessages.length < 50) {
-                        setHasMore(false);
-                    } else {
-                        setHasMore(true);
                     }
                 } else if (response.event === 'SEND_CHAT') {
                     if (response.data) {
@@ -228,22 +271,25 @@ export default function Chat() {
                     }
                 }
             } else if (response.event === 'SEND_CHAT') {
-                const failed = pendingSendsRef.current.pop();
+                const failed = pendingSendsRef.current.shift();
                 if (failed) {
                     setMessages((prev) => prev.filter((item) => item._localId !== failed.localId));
+                    if (selectedChatRef.current?.name === failed.to) {
+                        setSendError(response.mes || 'Không gửi được tin nhắn. Vui lòng thử lại.');
+                    }
                 }
-                setSendError(response.mes || 'Không gửi được tin nhắn. Vui lòng thử lại.');
             }
         });
 
         return () => {
             removeListener();
         };
-    }, []);
+    }, [fetchMessagesForChat, sendHistoryRequest]);
 
     // Khi bấm chọn một cuộc trò chuyện trong danh sách
     const handleSelectChat = (chat: any) => {
         setOpenMenuFor(null);
+        chatSelectionRef.current += 1;
         setMessageSearchOpen(false);
         setMessageSearchQuery('');
         setReplyTo(null);
@@ -275,6 +321,7 @@ export default function Chat() {
         setOpenMenuFor(null);
 
         if (selectedChatRef.current?.name.toLowerCase() === chat.name.toLowerCase()) {
+            chatSelectionRef.current += 1;
             selectedChatRef.current = null;
             setSelectedChat(null);
             setMessages([]);
