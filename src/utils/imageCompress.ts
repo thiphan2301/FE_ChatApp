@@ -99,21 +99,6 @@ const uploadToImgBb = async (blob: Blob, fileName: string, apiKey: string): Prom
     return url;
 };
 
-const uploadToDevProxy = async (blob: Blob, fileName: string): Promise<string> => {
-    const formData = new FormData();
-    formData.append('files[]', blob, fileName);
-
-    const response = await fetch('/__upload-uguu', {
-        method: 'POST',
-        body: formData,
-    });
-    if (!response.ok) throw new Error('Không thể tải ảnh lên máy chủ lưu trữ.');
-    const data = (await response.json()) as { success?: boolean; files?: { url?: string }[] };
-    const url = data.files?.[0]?.url;
-    if (!data.success || !url) throw new Error('Không nhận được đường dẫn ảnh.');
-    return url;
-};
-
 const uploadToSupabase = async (
     blob: Blob,
     fileName: string,
@@ -167,10 +152,6 @@ export const uploadImageFile = async (file: File): Promise<string> => {
     const supabase = getSupabaseConfig();
     if (supabase) {
         return uploadToSupabase(blob, fileName, blob.type || 'image/jpeg', supabase);
-    }
-
-    if (import.meta.env.DEV) {
-        return uploadToDevProxy(blob, fileName);
     }
 
     throw new Error('Chưa cấu hình dịch vụ tải ảnh (VITE_IMGBB_API_KEY, VITE_CLOUDINARY_* hoặc VITE_SUPABASE_*).');

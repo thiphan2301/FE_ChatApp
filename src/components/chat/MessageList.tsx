@@ -76,7 +76,7 @@ export const CopyMessageButton = ({ text }: { text: string }) => {
     );
 };
 
-export const ForwardedBadge = ({ from }: { from: string }) => (
+const ForwardedBadge = ({ from }: { from: string }) => (
     <p className="flex items-center gap-1.5 text-[11px] italic text-slate">
         <i className="fa-solid fa-share text-[10px]" aria-hidden="true"></i>
         <span>Đã chuyển tiếp từ {from}</span>
