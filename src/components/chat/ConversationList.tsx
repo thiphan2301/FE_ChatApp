@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { IconButton } from '../common/Controls';
 import { UserAvatar } from '../common/UserAvatar';
 import { RoomDialog } from './RoomDialog';
-import { useClickOutside } from '../../hooks/useAsyncData';
+import { useClickOutside } from '../../hooks/useClickOutside';
 import type { ConversationSummary } from '../../types';
 import { formatConversationTime, normalizeText } from '../../utils/helpers';
 

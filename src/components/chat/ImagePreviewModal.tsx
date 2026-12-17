@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { useClickOutside } from '../../hooks/useAsyncData';
+import { useClickOutside } from '../../hooks/useClickOutside';
 
 interface ImagePreviewModalProps {
     imageUrl: string;

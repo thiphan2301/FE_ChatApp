@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { PrimaryButton } from '../common/PrimaryButton';
 import { UserAvatar } from '../common/UserAvatar';
-import { useClickOutside } from '../../hooks/useAsyncData';
+import { useClickOutside } from '../../hooks/useClickOutside';
 import type { ConversationMember } from '../../types';
 import { describeMember } from '../../utils/helpers';
 

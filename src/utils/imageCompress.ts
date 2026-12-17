@@ -1,3 +1,4 @@
+import { postFormData } from '../services/httpClient';
 import type { Attachment } from '../types';
 
 const MAX_UPLOAD_DIMENSION = 1600;
@@ -71,15 +72,11 @@ const uploadToCloudinary = async (
     formData.append('file', blob, fileName);
     formData.append('upload_preset', preset);
 
-    const response = await fetch(
+    const data = await postFormData<{ secure_url?: string }>(
         `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/${resourceType}/upload`,
-        {
-            method: 'POST',
-            body: formData,
-        },
+        formData,
+        'Không thể tải tệp lên Cloudinary.',
     );
-    if (!response.ok) throw new Error('Không thể tải tệp lên Cloudinary.');
-    const data = (await response.json()) as { secure_url?: string };
     if (!data.secure_url) throw new Error('Phản hồi từ Cloudinary không hợp lệ.');
     return data.secure_url;
 };
@@ -88,12 +85,11 @@ const uploadToImgBb = async (blob: Blob, fileName: string, apiKey: string): Prom
     const formData = new FormData();
     formData.append('image', blob, fileName);
 
-    const response = await fetch(`https://api.imgbb.com/1/upload?key=${encodeURIComponent(apiKey)}`, {
-        method: 'POST',
-        body: formData,
-    });
-    if (!response.ok) throw new Error('Không thể tải ảnh lên ImgBB.');
-    const data = (await response.json()) as { data?: { url?: string; display_url?: string } };
+    const data = await postFormData<{ data?: { url?: string; display_url?: string } }>(
+        `https://api.imgbb.com/1/upload?key=${encodeURIComponent(apiKey)}`,
+        formData,
+        'Không thể tải ảnh lên ImgBB.',
+    );
     const url = data.data?.url || data.data?.display_url;
     if (!url) throw new Error('Phản hồi từ ImgBB không hợp lệ.');
     return url;

@@ -1,5 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import React, { useCallback, useState, useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { UserAvatar } from '../components/common/UserAvatar';
 import {
@@ -13,10 +12,10 @@ import { EmojiPicker } from '../components/chat/EmojiPicker';
 import { ForwardDialog } from '../components/chat/ForwardDialog';
 import { ImageDraftBanner, ImagePreviewModal } from '../components/chat/ImagePreviewModal';
 import { ReplyBanner, ReplyQuote } from '../components/chat/ReplyParts';
+import { useDirectChat } from '../hooks/useDirectChat';
 import type { Attachment, ForwardTarget, ReplyReference } from '../types';
-import { wsService, type ServerResponse } from '../services/websocketService';
-import { getHiddenChats, hideChat, showChat } from '../utils/hiddenChats';
-import { normalizeText, parseDateTime } from '../utils/helpers';
+import type { DirectChat, DirectMessage } from '../types/directChat';
+import { normalizeText } from '../utils/helpers';
 import { ATTACHMENT_ACCEPT_TYPES, IMAGE_ACCEPT_TYPES } from '../utils/imageCompress';
 import { createReplyReference, decodeMessagePayload, encodeMessagePayload } from '../utils/messageCodec';
 import {
@@ -28,6 +27,9 @@ import {
     subscribeChatEvents,
 } from '../services/chatService';
 
+const getChatMessageId = (msg: DirectMessage, index: number): string =>
+    msg.id !== undefined && msg.id !== null ? String(msg.id) : (msg._localId || `msg-${index}`);
+
 export default function Chat() {
     const location = useLocation();
     const routeState = location.state;
@@ -38,19 +40,16 @@ export default function Chat() {
         typeof routeState.chatWith === 'string'
             ? routeState.chatWith
             : null;
-    const chatTargetRef = useRef(initialChatTarget);
-    const [chatList, setChatList] = useState<any[]>([]);
-    const [selectedChat, setSelectedChat] = useState<any | null>(null);
-    const selectedChatRef = useRef<any | null>(null);
-    const [messages, setMessages] = useState<any[]>([]);
+
+    // Dữ liệu dùng chung (danh sách chat, tin nhắn, online, lỗi gửi) nằm trong Redux store.
+    const { chatList, listStatus, selectedChat, messages, hasMore, loadingOlder, onlineUsers, sendError, actions } =
+        useDirectChat(initialChatTarget);
+
+    // State chỉ liên quan giao diện của riêng trang này nên giữ ở useState.
     const [inputText, setInputText] = useState('');
     const [searchQuery, setSearchQuery] = useState('');
     const [messageSearchOpen, setMessageSearchOpen] = useState(false);
     const [messageSearchQuery, setMessageSearchQuery] = useState('');
-    const [currentPage, setCurrentPage] = useState(1);
-    const currentPageRef = useRef(currentPage);
-    const [hasMore, setHasMore] = useState(true);
-    const [onlineUsers, setOnlineUsers] = useState<Record<string, boolean>>({});
     const [openMenuFor, setOpenMenuFor] = useState<string | null>(null);
     const [replyTo, setReplyTo] = useState<ReplyReference | null>(null);
     const [forwardMsg, setForwardMsg] = useState<{
@@ -62,35 +61,13 @@ export default function Chat() {
     const [directUnreadMap, setDirectUnreadMap] = useState<Record<string, number>>(getDirectUnreadCounts);
     const [previewImage, setPreviewImage] = useState<{ url: string; caption?: string } | null>(null);
     const [jumpHighlightId, setJumpHighlightId] = useState<string | null>(null);
-    const [sendError, setSendError] = useState<string | null>(null);
-    const [, setIsLoading] = useState(true);
 
     const chatContainerRef = useRef<HTMLDivElement | null>(null);
     const inputRef = useRef<HTMLInputElement | null>(null);
     const imageInputRef = useRef<HTMLInputElement | null>(null);
     const attachmentInputRef = useRef<HTMLInputElement | null>(null);
     const jumpTimerRef = useRef<number | null>(null);
-    const localCounterRef = useRef(0);
-    const pendingSendsRef = useRef<{ to: string; mes: string; localId: string; expiresAt: number }[]>([]);
-    const chatSelectionRef = useRef(0);
-    const activeHistoryRequestRef = useRef<{ chat: any; page: number; selection: number } | null>(null);
-    const queuedHistoryRequestsRef = useRef<{ chat: any; page: number; selection: number }[]>([]);
     const lastMessageKeyRef = useRef<string | null>(null);
-
-    const getChatMessageId = (msg: any, index: number): string =>
-        msg.id !== undefined && msg.id !== null ? String(msg.id) : (msg._localId || `msg-${index}`);
-
-    const sortMessagesByTime = (items: any[]): any[] => {
-        const timestamps = items.map((message) =>
-            typeof message.createAt === 'string' ? parseDateTime(message.createAt).getTime() : Number.NaN,
-        );
-        if (timestamps.some((timestamp) => !Number.isFinite(timestamp))) return items;
-
-        return items
-            .map((message, index) => ({ message, index, timestamp: timestamps[index] }))
-            .sort((first, second) => first.timestamp - second.timestamp || first.index - second.index)
-            .map(({ message }) => message);
-    };
 
     // hàm nhảy xuống dưới cùng cuôc trò truyện
     const scrollToBottomInstant = () => {
@@ -117,228 +94,8 @@ export default function Chat() {
         if (jumpTimerRef.current !== null) window.clearTimeout(jumpTimerRef.current);
     }, []);
 
-    const sendHistoryRequest = useCallback((request: { chat: any; page: number; selection: number }) => {
-        activeHistoryRequestRef.current = request;
-        const event = request.chat.type === 1 ? 'GET_ROOM_CHAT_MES' : 'GET_PEOPLE_CHAT_MES';
-        wsService.sendMessage(event, { name: request.chat.name, page: request.page });
-    }, []);
-
-    const fetchMessagesForChat = useCallback((chat: any, page: number = 1) => {
-        const request = { chat, page, selection: chatSelectionRef.current };
-        const activeRequest = activeHistoryRequestRef.current;
-
-        if (activeRequest) {
-            queuedHistoryRequestsRef.current = queuedHistoryRequestsRef.current.filter(
-                (queued) =>
-                    queued.chat.name === chat.name &&
-                    queued.chat.type === chat.type &&
-                    queued.selection === request.selection,
-            );
-            queuedHistoryRequestsRef.current.push(request);
-        } else {
-            sendHistoryRequest(request);
-        }
-
-        // Kiểm tra online nếu là chat 1-1
-        if (chat.type === 0) {
-            wsService.sendMessage('CHECK_USER_ONLINE', { user: chat.name });
-        }
-    }, [sendHistoryRequest]);
-
-    // Hàm load thêm tin nhắn cũ
-    const handleLoadMore = () => {
-        if (selectedChat && hasMore) {
-            const nextPage = currentPage + 1;
-            setCurrentPage(nextPage);
-            currentPageRef.current = nextPage;
-            fetchMessagesForChat(selectedChat, nextPage);
-        }
-    };
-
-
-    // Lắng nghe dữ liệu trả về từ WebSocket Server
-    useEffect(() => {
-        // connect ws thành công rồi mới lấy danh sách (để tránh bị trống danh sách)
-        wsService.onOpen(() => {
-            wsService.sendMessage('GET_USER_LIST', {});
-        });
-
-        const removeListener = wsService.addListener((response: ServerResponse) => {
-            if (response.event === 'GET_PEOPLE_CHAT_MES' || response.event === 'GET_ROOM_CHAT_MES') {
-                const request = activeHistoryRequestRef.current;
-                const expectedEvent =
-                    request?.chat.type === 1 ? 'GET_ROOM_CHAT_MES' : 'GET_PEOPLE_CHAT_MES';
-
-                if (!request || response.event !== expectedEvent) return;
-
-                activeHistoryRequestRef.current = null;
-                const activeChat = selectedChatRef.current;
-                const isCurrentChat =
-                    activeChat?.name === request.chat.name &&
-                    activeChat?.type === request.chat.type &&
-                    chatSelectionRef.current === request.selection;
-
-                if (response.status === 'success' && isCurrentChat) {
-                    let msgData = response.data;
-                    if (msgData && typeof msgData === 'object' && 'chatMess' in msgData) {
-                        msgData = (msgData as any).chatMess;
-                    }
-
-                    const newMessages = sortMessagesByTime(Array.isArray(msgData) ? msgData : []);
-                    if (request.page === 1) {
-                        setMessages(newMessages);
-                    } else {
-                        setMessages((prev) => [...newMessages, ...prev]);
-                    }
-
-                    setHasMore(newMessages.length >= 50);
-                }
-
-                const nextRequest = queuedHistoryRequestsRef.current.shift();
-                if (nextRequest) sendHistoryRequest(nextRequest);
-                return;
-            }
-
-            if (response.status === 'success') {
-                if (response.event === 'GET_USER_LIST') {
-                    // ktra dl an toàn tránh lỗi
-                    const list = Array.isArray(response.data) ? response.data : [];
-                    const targetUsername = chatTargetRef.current;
-                    const hiddenNames = getHiddenChats();
-
-                    if (targetUsername) {
-                        showChat(targetUsername);
-                        hiddenNames.delete(targetUsername.toLowerCase());
-                    }
-
-                    const visibleList = list.filter(
-                        (chat: any) =>
-                            chat.type === 0 &&
-                            typeof chat.name === 'string' &&
-                            !hiddenNames.has(chat.name.toLowerCase()),
-                    );
-                    const targetIsListed = visibleList.some(
-                        (chat: any) =>
-                            chat.type === 0 &&
-                            typeof chat.name === 'string' &&
-                            chat.name.toLowerCase() === targetUsername?.toLowerCase(),
-                    );
-                    const displayList =
-                        targetUsername && !targetIsListed
-                            ? [{ name: targetUsername, type: 0 }, ...visibleList]
-                            : visibleList;
-
-                    setChatList(displayList);
-                    //tắt trạng thái loading
-                    setIsLoading(false);
-
-                    // Ưu tiên người dùng được chuyển đến từ trang tìm kiếm.
-                    if (!selectedChatRef.current) {
-                        const targetChat = targetUsername
-                            ? displayList.find(
-                                (chat: any) =>
-                                    chat.type === 0 &&
-                                    typeof chat.name === 'string' &&
-                                    chat.name.toLocaleLowerCase() === targetUsername.toLocaleLowerCase(),
-                            ) ?? { name: targetUsername, type: 0 }
-                            : displayList[0];
-
-                        if (targetChat) {
-                            chatSelectionRef.current += 1;
-                            setSelectedChat(targetChat);
-                            selectedChatRef.current = targetChat;
-                            fetchMessagesForChat(targetChat);
-                            chatTargetRef.current = null;
-                        }
-                    }
-                } else if (response.event === 'SEND_CHAT') {
-                    if (response.data) {
-                        const raw = response.data;
-                        const senderName = raw.name || raw.from || '';
-                        const currentUser = localStorage.getItem('username') || '';
-                        const now = Date.now();
-                        pendingSendsRef.current = pendingSendsRef.current.filter((item) => item.expiresAt > now);
-                        if (senderName === currentUser) {
-                            const matchedIndex = pendingSendsRef.current.findIndex(
-                                (item) => item.to === (raw.to || '') && item.mes === raw.mes,
-                            );
-                            if (matchedIndex !== -1) {
-                                pendingSendsRef.current.splice(matchedIndex, 1);
-                                return;
-                            }
-                        }
-                        const active = selectedChatRef.current;
-                        const belongsToActive =
-                            active &&
-                            ((raw.type === 1 && active.type === 1 && raw.to === active.name) ||
-                                (raw.type !== 1 &&
-                                    active.type === 0 &&
-                                    (senderName === active.name || raw.to === active.name)));
-                        if (belongsToActive) {
-                            setMessages((prev) => [...prev, raw]);
-                        }
-                        if (senderName) {
-                            setOnlineUsers(prev => ({ ...prev, [senderName]: true }));
-                        }
-                        if (raw.type !== 1) {
-                            const currentUser = localStorage.getItem('username') || '';
-                            const partnerName =
-                                senderName && senderName !== currentUser
-                                    ? senderName
-                                    : typeof raw.to === 'string' && raw.to !== currentUser
-                                        ? raw.to
-                                        : null;
-                            if (partnerName) {
-                                showChat(partnerName);
-                                setChatList((current) => {
-                                    const existing = current.find(
-                                        (chat) =>
-                                            chat.type === 0 &&
-                                            typeof chat.name === 'string' &&
-                                            chat.name.toLowerCase() === partnerName.toLowerCase(),
-                                    );
-                                    if (existing) {
-                                        return [
-                                            existing,
-                                            ...current.filter(
-                                                (chat) =>
-                                                    chat.type !== 0 ||
-                                                    typeof chat.name !== 'string' ||
-                                                    chat.name.toLowerCase() !== partnerName.toLowerCase(),
-                                            ),
-                                        ];
-                                    }
-                                    return [{ name: partnerName, type: 0, actionTime: raw.createAt || '' }, ...current];
-                                });
-                            }
-                        }
-                    }
-                } else if (response.event === 'CHECK_USER_ONLINE') {
-                    if (response.data) {
-                        setOnlineUsers(prev => ({
-                            ...prev,
-                            [selectedChatRef.current?.name]: response.data.status
-                        }));
-                    }
-                }
-            } else if (response.event === 'SEND_CHAT') {
-                const failed = pendingSendsRef.current.shift();
-                if (failed) {
-                    setMessages((prev) => prev.filter((item) => item._localId !== failed.localId));
-                    if (selectedChatRef.current?.name === failed.to) {
-                        setSendError(response.mes || 'Không gửi được tin nhắn. Vui lòng thử lại.');
-                    }
-                }
-            }
-        });
-
-        return () => {
-            removeListener();
-        };
-    }, [fetchMessagesForChat, sendHistoryRequest]);
-
     const media = useChatMedia({
-        onError: setSendError,
+        onError: actions.setSendError,
         onAttached: () => inputRef.current?.focus(),
     });
 
@@ -373,55 +130,31 @@ export default function Chat() {
         };
     }, [activeDirectName]);
 
-    const handleSelectChat = (chat: any) => {
+    // Khi bấm chọn một cuộc trò chuyện trong danh sách
+    const handleSelectChat = (chat: DirectChat) => {
         setOpenMenuFor(null);
-        chatSelectionRef.current += 1;
         setMessageSearchOpen(false);
         setMessageSearchQuery('');
         setReplyTo(null);
         media.clear();
-        setSendError(null);
-        setSelectedChat(chat);
-        selectedChatRef.current = chat;
+        actions.setSendError(null);
+        actions.selectChat(chat);
         if (chat.type === 0 && typeof chat.name === 'string') {
             markDirectChatRead(chat.name);
         }
-        // Reset phân trang
-        setCurrentPage(1);
-        currentPageRef.current = 1;
-        setHasMore(true);
-        //xóa tạm tin nhắn cũ khi đổi chat
-        setMessages([]);
-        fetchMessagesForChat(chat, 1);
     };
 
-    const handleHideChat = (chat: any) => {
+    const handleHideChat = (chat: DirectChat) => {
         if (chat.type !== 0) return;
 
-        hideChat(chat.name);
-        setChatList((current) =>
-            current.filter(
-                (item) =>
-                    item.type !== 0 ||
-                    typeof item.name !== 'string' ||
-                    item.name.toLowerCase() !== chat.name.toLowerCase(),
-            ),
-        );
+        const wasSelected = selectedChat?.name.toLowerCase() === chat.name.toLowerCase();
+        actions.hideChat(chat);
         setOpenMenuFor(null);
-
-        if (selectedChatRef.current?.name.toLowerCase() === chat.name.toLowerCase()) {
-            chatSelectionRef.current += 1;
-            selectedChatRef.current = null;
-            setSelectedChat(null);
-            setMessages([]);
+        if (wasSelected) {
             setMessageSearchOpen(false);
             setMessageSearchQuery('');
-            setCurrentPage(1);
-            currentPageRef.current = 1;
-            setHasMore(true);
         }
     };
-
 
     const jumpToMessage = (messageId: string) => {
         const element = chatContainerRef.current?.querySelector(`[data-message-id="${CSS.escape(messageId)}"]`);
@@ -432,36 +165,11 @@ export default function Chat() {
         jumpTimerRef.current = window.setTimeout(() => setJumpHighlightId(null), 1500);
     };
 
-    const appendOptimisticMessage = (targetName: string, wireText: string) => {
-        localCounterRef.current += 1;
-        const localId = `local-${Date.now()}-${localCounterRef.current}`;
-        pendingSendsRef.current.push({
-            to: targetName,
-            mes: wireText,
-            localId,
-            expiresAt: Date.now() + 10000,
-        });
-        const myUsername = localStorage.getItem('username') || 'Unknown';
-        setMessages((prev) => [
-            ...prev,
-            {
-                _localId: localId,
-                name: myUsername,
-                mes: wireText,
-                createAt: new Date().toLocaleDateString() + ' ' + new Date().toLocaleTimeString(),
-            },
-        ]);
-    };
-
     // Gửi tin nhắn thật lên server
-    const handleSendMessage = (e: React.FormEvent) => {
+    const handleSendMessage = async (e: React.FormEvent) => {
         e.preventDefault();
         const trimmed = inputText.trim();
         if ((!trimmed && !media.imageUrl && !media.attachment) || !selectedChat || media.uploading || media.voice.recording) {
-            return;
-        }
-        if (!wsService.isConnected()) {
-            setSendError('Mất kết nối tới máy chủ. Tin nhắn chưa được gửi; vui lòng thử lại.');
             return;
         }
 
@@ -470,17 +178,12 @@ export default function Chat() {
             ...(media.imageUrl ? { imageUrl: media.imageUrl } : {}),
             ...(media.attachment ? { attachment: media.attachment } : {}),
         });
-        wsService.sendMessage('SEND_CHAT', {
-            type: selectedChat.type === 1 ? 'room' : 'people',
-            to: selectedChat.name,
-            mes: wireText,
-        });
-        appendOptimisticMessage(selectedChat.name, wireText);
+        const sent = await actions.send(wireText);
+        if (!sent) return;
 
         setInputText('');
         setReplyTo(null);
         media.clear();
-        setSendError(null);
     };
 
     const normalizedSearchQuery = normalizeText(searchQuery);
@@ -603,7 +306,11 @@ export default function Chat() {
                     {filteredChatList.length === 0 && (
                         <p className="p-4 text-center text-xs text-mist">
                             {chatList.length === 0
-                                ? 'Chưa có cuộc trò chuyện nào.'
+                                ? listStatus === 'loading' || listStatus === 'idle'
+                                    ? 'Đang tải cuộc trò chuyện...'
+                                    : listStatus === 'failed'
+                                        ? 'Không tải được danh sách trò chuyện.'
+                                        : 'Chưa có cuộc trò chuyện nào.'
                                 : 'Không tìm thấy tên người dùng phù hợp.'}
                         </p>
                     )}
@@ -675,8 +382,9 @@ export default function Chat() {
                             {hasMore && messages.length >= 50 && (
                                 <div className="flex justify-center mb-4">
                                     <button
-                                        onClick={handleLoadMore}
-                                        className="text-xs text-forest-soft hover:underline cursor-pointer"
+                                        onClick={actions.loadOlder}
+                                        disabled={loadingOlder}
+                                        className="text-xs text-forest-soft hover:underline cursor-pointer disabled:opacity-50"
                                     >
                                         Xem tin nhắn cũ hơn
                                     </button>
@@ -785,13 +493,13 @@ export default function Chat() {
                         {sendError && (
                             <div role="alert" className="mx-4 mt-2 flex items-center justify-between gap-2 rounded-xl bg-danger-soft px-3 py-2 text-xs text-danger">
                                 <span>{sendError}</span>
-                                <button type="button" onClick={() => setSendError(null)} aria-label="Đóng thông báo">
+                                <button type="button" onClick={() => actions.setSendError(null)} aria-label="Đóng thông báo">
                                     <i className="fa-solid fa-xmark" aria-hidden="true"></i>
                                 </button>
                             </div>
                         )}
 
-                        <form onSubmit={handleSendMessage} className="p-4 bg-surface border-t border-line">
+                        <form onSubmit={(event) => void handleSendMessage(event)} className="p-4 bg-surface border-t border-line">
                             <input
                                 ref={imageInputRef}
                                 type="file"
@@ -916,28 +624,8 @@ export default function Chat() {
                             imageUrl: forwardMsg.imageUrl,
                             attachment: forwardMsg.attachment,
                         };
-                        const isActiveChat =
-                            selectedChat &&
-                            selectedChat.name === target.id &&
-                            (selectedChat.type === 1) === (target.type === 'group');
                         await forwardMessage(target, forwardMsg.text, options);
-                        if (isActiveChat) {
-                            appendOptimisticMessage(target.id, encodeMessagePayload(forwardMsg.text, options));
-                        }
-                        if (target.type === 'direct') {
-                            showChat(target.id);
-                            setChatList((current) => {
-                                const existing = current.some(
-                                    (chat) =>
-                                        chat.type === 0 &&
-                                        typeof chat.name === 'string' &&
-                                        chat.name.toLowerCase() === target.id.toLowerCase(),
-                                );
-                                return existing
-                                    ? current
-                                    : [{ name: target.id, type: 0, actionTime: '' }, ...current];
-                            });
-                        }
+                        actions.recordForwarded(target, encodeMessagePayload(forwardMsg.text, options));
                     }}
                     onClose={() => setForwardMsg(null)}
                 />

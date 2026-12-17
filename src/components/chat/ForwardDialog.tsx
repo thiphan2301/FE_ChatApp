@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { UserAvatar } from '../common/UserAvatar';
-import { useClickOutside } from '../../hooks/useAsyncData';
+import { useClickOutside } from '../../hooks/useClickOutside';
 import { checkUserExists, getForwardTargets } from '../../services/chatService';
 import type { Attachment, ForwardTarget } from '../../types';
 import { normalizeText } from '../../utils/helpers';
