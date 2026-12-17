@@ -23,6 +23,18 @@ export interface ConversationMember {
     online: boolean;
 }
 
+export interface Attachment {
+    fileName: string;
+    sizeBytes: number;
+    mimeType: string;
+    url: string;
+}
+
+export interface SharedFile extends Attachment {
+    id: string;
+    sharedAt: string;
+}
+
 export interface SharedPhoto {
     id: string;
     url: string;
@@ -39,6 +51,7 @@ export interface SendMessageOptions {
     replyTo?: ReplyReference;
     forwardedFrom?: string;
     imageUrl?: string;
+    attachment?: Attachment;
 }
 
 export interface ForwardTarget {
@@ -55,6 +68,7 @@ export interface UserMessage {
     replyTo?: ReplyReference;
     forwardedFrom?: string;
     imageUrl?: string;
+    attachment?: Attachment;
 }
 
 export interface Conversation {
@@ -70,6 +84,7 @@ export interface Conversation {
     hasMoreMessages: boolean;
     firstUnreadMessageId?: string;
     sharedPhotos: SharedPhoto[];
+    sharedFiles: SharedFile[];
 }
 
 export type ChatEvent =
@@ -82,8 +97,16 @@ export type ChatEvent =
     unreadCount: number;
     archived: boolean;
 }
+    | {
+    type: 'directMessage';
+    partnerId: string;
+    message: UserMessage;
+    fromMe: boolean;
+    viewing: boolean;
+    unreadCount: number;
+}
     | { type: 'sendError'; roomId: string; messageId: string; reason: string }
-    | { type: 'unread'; total: number };
+    | { type: 'unread'; total: number; groupTotal: number; directTotal: number };
 
 export interface UserProfile {
     id: string;

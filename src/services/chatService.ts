@@ -7,10 +7,12 @@ import type {
     ConversationSummary,
     ForwardTarget,
     SendMessageOptions,
+    SharedFile,
     SharedPhoto,
     UserMessage,
 } from '../types';
 import { parseDateTime } from '../utils/helpers';
+import { showChat } from '../utils/hiddenChats';
 import { decodeMessagePayload, encodeMessagePayload } from '../utils/messageCodec';
 
 const ROOM_TYPE = 1;
@@ -68,6 +70,7 @@ interface RoomPrefs {
     mutedIds: string[];
     archivedIds: string[];
     unread: Record<string, number>;
+    directUnread: Record<string, number>;
 }
 
 interface PendingSend {
@@ -113,7 +116,10 @@ const isSessionSuccess = (response: ServerResponse): boolean =>
 let sessionConfirmed = false;
 
 const confirmSessionOnLogin = (response: ServerResponse): void => {
-    if (isSessionSuccess(response)) sessionConfirmed = true;
+    if (isSessionSuccess(response)) {
+        sessionConfirmed = true;
+        emitUnread(readPrefs());
+    }
 };
 
 let removeAuthListener = wsService.addListener(confirmSessionOnLogin);
@@ -124,8 +130,11 @@ export const markSessionStale = (): void => {
 
 export const resetChatSession = (): void => {
     sessionConfirmed = false;
+    activeRoomId = null;
+    activeDirectPartner = null;
     removeAuthListener();
     removeAuthListener = wsService.addListener(confirmSessionOnLogin);
+    emitUnread(readPrefs());
 };
 
 const waitForSession = (): Promise<void> => {
@@ -180,10 +189,17 @@ const request = (event: string, payload: Record<string, unknown> = {}): Promise<
 const prefsKey = (): string => `${PREFS_STORAGE_PREFIX}${getUsername() || 'guest'}`;
 
 const readPrefs = (): RoomPrefs => {
-    const empty: RoomPrefs = { mutedIds: [], archivedIds: [], unread: {} };
+    const empty: RoomPrefs = { mutedIds: [], archivedIds: [], unread: {}, directUnread: {} };
     try {
         const stored = window.localStorage.getItem(prefsKey());
-        return stored ? { ...empty, ...(JSON.parse(stored) as Partial<RoomPrefs>) } : empty;
+        if (!stored) return empty;
+        const parsed = JSON.parse(stored) as Partial<RoomPrefs>;
+        return {
+            mutedIds: Array.isArray(parsed.mutedIds) ? parsed.mutedIds : [],
+            archivedIds: Array.isArray(parsed.archivedIds) ? parsed.archivedIds : [],
+            unread: parsed.unread && typeof parsed.unread === 'object' ? parsed.unread : {},
+            directUnread: parsed.directUnread && typeof parsed.directUnread === 'object' ? parsed.directUnread : {},
+        };
     } catch {
         return empty;
     }
@@ -193,8 +209,22 @@ const writePrefs = (prefs: RoomPrefs): void => {
     window.localStorage.setItem(prefsKey(), JSON.stringify(prefs));
 };
 
-const sumUnread = (prefs: RoomPrefs): number =>
-    Object.values(prefs.unread).reduce((total, count) => total + count, 0);
+const sumMap = (record: Record<string, number>): number =>
+    Object.values(record).reduce((total, count) => total + count, 0);
+
+const getUnreadBreakdown = (prefs: RoomPrefs = readPrefs()) => {
+    const groupTotal = sumMap(prefs.unread);
+    const directTotal = sumMap(prefs.directUnread);
+    return {
+        total: groupTotal + directTotal,
+        groupTotal,
+        directTotal,
+    };
+};
+
+const emitUnread = (prefs: RoomPrefs): void => {
+    emit({ type: 'unread', ...getUnreadBreakdown(prefs) });
+};
 
 let localMessageCounter = 0;
 
@@ -208,6 +238,7 @@ const toUserMessage = (raw: RawRoomMessage): UserMessage => {
         replyTo: decoded.replyTo,
         forwardedFrom: decoded.forwardedFrom,
         imageUrl: decoded.imageUrl,
+        attachment: decoded.attachment,
     };
 };
 
@@ -318,6 +349,16 @@ const extractSharedPhotos = (messages: UserMessage[]): SharedPhoto[] =>
         .map((msg) => ({ id: msg.id, url: msg.imageUrl!, alt: msg.text || 'Hình ảnh' }))
         .reverse();
 
+const extractSharedFiles = (messages: UserMessage[]): SharedFile[] =>
+    messages
+        .filter((msg) => Boolean(msg.attachment))
+        .map((msg) => ({
+            ...msg.attachment!,
+            id: msg.id,
+            sharedAt: msg.sentAt,
+        }))
+        .reverse();
+
 export const getConversation = async (roomId: string): Promise<Conversation> => {
     const response = await request('GET_ROOM_CHAT_MES', { name: roomId, page: 1 });
     const room = (response.data ?? {}) as RawRoomData;
@@ -335,6 +376,7 @@ export const getConversation = async (roomId: string): Promise<Conversation> => 
         messages,
         hasMoreMessages: (room.chatMess ?? []).length >= MESSAGE_PAGE_SIZE,
         sharedPhotos: extractSharedPhotos(messages),
+        sharedFiles: extractSharedFiles(messages),
     };
 };
 
@@ -383,12 +425,19 @@ export const subscribeChatEvents = (listener: (event: ChatEvent) => void): (() =
 };
 
 let activeRoomId: string | null = null;
+let activeDirectPartner: string | null = null;
 
 export const setActiveRoom = (roomId: string | null): void => {
     activeRoomId = roomId;
 };
 
-export const getUnreadTotal = (): number => sumUnread(readPrefs());
+export const setActiveDirectChat = (partnerId: string | null): void => {
+    activeDirectPartner = partnerId?.trim().toLowerCase() || null;
+};
+
+export const getUnreadCounts = () => getUnreadBreakdown();
+
+export const getDirectUnreadCounts = (): Record<string, number> => ({ ...readPrefs().directUnread });
 
 export const isRoomMuted = (roomId: string): boolean => readPrefs().mutedIds.includes(roomId);
 
@@ -428,7 +477,35 @@ const handleIncomingRoomMessage = (raw: RawRoomMessage & { to: string }): void =
         unreadCount: prefs.unread[roomId] ?? 0,
         archived: prefs.archivedIds.includes(roomId),
     });
-    emit({ type: 'unread', total: sumUnread(prefs) });
+    emitUnread(prefs);
+};
+
+const handleIncomingDirectMessage = (raw: RawRoomMessage): void => {
+    const username = getUsername();
+    const fromMe = Boolean(username && raw.name.toLowerCase() === username.toLowerCase());
+    const partnerId = (fromMe ? raw.to : raw.name)?.trim();
+    if (!partnerId) return;
+
+    const key = partnerId.toLowerCase();
+    if (!fromMe) showChat(partnerId);
+
+    const message = toUserMessage({ ...raw, createAt: undefined });
+    const prefs = readPrefs();
+    const isViewing = activeDirectPartner === key && !document.hidden;
+    if (!fromMe && !isViewing) {
+        prefs.directUnread[key] = (prefs.directUnread[key] ?? 0) + 1;
+        writePrefs(prefs);
+    }
+
+    emit({
+        type: 'directMessage',
+        partnerId,
+        message,
+        fromMe,
+        viewing: isViewing,
+        unreadCount: prefs.directUnread[key] ?? 0,
+    });
+    emitUnread(prefs);
 };
 
 const handleServerEvent = (response: ServerResponse): void => {
@@ -443,7 +520,12 @@ const handleServerEvent = (response: ServerResponse): void => {
         return;
     }
     const raw = response.data as RawRoomMessage | undefined;
-    if (raw && raw.type === ROOM_TYPE && raw.to) handleIncomingRoomMessage({ ...raw, to: raw.to });
+    if (!raw) return;
+    if (raw.type === ROOM_TYPE && raw.to) {
+        handleIncomingRoomMessage({ ...raw, to: raw.to });
+    } else if (raw.type !== ROOM_TYPE && raw.name) {
+        handleIncomingDirectMessage(raw);
+    }
 };
 
 export const startRealtime = (): (() => void) => {
@@ -504,14 +586,33 @@ export const markConversationUnread = async (roomId: string): Promise<void> => {
     const prefs = readPrefs();
     prefs.unread[roomId] = Math.max(prefs.unread[roomId] ?? 0, 1);
     writePrefs(prefs);
-    emit({ type: 'unread', total: sumUnread(prefs) });
+    emitUnread(prefs);
 };
 
 export const markConversationRead = async (roomId: string): Promise<void> => {
     const prefs = readPrefs();
     delete prefs.unread[roomId];
     writePrefs(prefs);
-    emit({ type: 'unread', total: sumUnread(prefs) });
+    emitUnread(prefs);
+};
+
+export const markDirectChatRead = (partnerId: string): void => {
+    const key = partnerId.trim().toLowerCase();
+    if (!key) return;
+    const prefs = readPrefs();
+    if (!(key in prefs.directUnread)) return;
+    delete prefs.directUnread[key];
+    writePrefs(prefs);
+    emitUnread(prefs);
+};
+
+export const markDirectChatUnread = (partnerId: string): void => {
+    const key = partnerId.trim().toLowerCase();
+    if (!key) return;
+    const prefs = readPrefs();
+    prefs.directUnread[key] = Math.max(prefs.directUnread[key] ?? 0, 1);
+    writePrefs(prefs);
+    emitUnread(prefs);
 };
 
 export const archiveConversation = async (roomId: string, archived: boolean): Promise<void> => {
@@ -550,5 +651,5 @@ export const leaveConversation = async (roomId: string): Promise<void> => {
     prefs.mutedIds = prefs.mutedIds.filter((id) => id !== roomId);
     prefs.archivedIds = prefs.archivedIds.filter((id) => id !== roomId);
     writePrefs(prefs);
-    emit({ type: 'unread', total: sumUnread(prefs) });
+    emitUnread(prefs);
 };

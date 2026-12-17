@@ -193,7 +193,7 @@ const SecuritySettings = ({ settings }: SecuritySettingsProps) => (
                 type="button"
                 disabled
                 title="Máy chủ chưa hỗ trợ đổi mật khẩu"
-                className="flex cursor-not-allowed items-center gap-2 rounded-xl border border-line bg-white px-4 py-2.5 text-[13px] font-medium text-ink opacity-50"
+                className="flex cursor-not-allowed items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-[13px] font-medium text-ink opacity-50"
             >
                 <i className="fa-solid fa-key text-xs" aria-hidden="true"></i>
                 Đổi mật khẩu
@@ -264,7 +264,7 @@ const SettingsNav = ({ user, activeSection, onSelect, onSignOut }: SettingsNavPr
                         aria-current={active ? 'true' : undefined}
                         onClick={() => onSelect(section.id)}
                         className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] transition ${
-                            active ? 'bg-sage font-medium text-forest-soft' : 'text-slate hover:bg-white'
+                            active ? 'bg-sage font-medium text-forest-soft' : 'text-slate hover:bg-surface'
                         }`}
                     >
                         <i className={`${section.icon} w-4 text-center text-xs`} aria-hidden="true"></i>
@@ -328,7 +328,7 @@ export default function Settings() {
                     navigate('/login');
                 }}
             />
-            <div className="min-w-0 flex-1 overflow-y-auto bg-white px-12 py-8">
+            <div className="min-w-0 flex-1 overflow-y-auto bg-surface px-12 py-8">
                 <header className="pb-5">
                     <h1 className="text-[28px] font-semibold text-ink">Theo cách của bạn</h1>
                     <p className="mt-2 text-sm text-slate">Một vài điều chỉnh để thấy thoải mái hơn khi trò chuyện.</p>

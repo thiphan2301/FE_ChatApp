@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import {
-    getUnreadTotal,
+    getUnreadCounts,
     markConversationRead,
     markSessionStale,
     setActiveRoom,
@@ -31,7 +31,7 @@ import {
     sendRoomMessage,
     setRoomMuted,
     toggleRoomArchive,
-    unreadTotalChanged,
+    unreadCountsChanged,
 } from '../store/slices/chatSlice';
 import type { LoadStatus } from '../store/slices/profileSlice';
 import type { Conversation, ForwardTarget, SendMessageOptions, UserMessage } from '../types';
@@ -65,7 +65,7 @@ export const useChatRealtime = () => {
     const dispatch = useAppDispatch();
 
     useEffect(() => {
-        dispatch(unreadTotalChanged(getUnreadTotal()));
+        dispatch(unreadCountsChanged(getUnreadCounts()));
         const stopRealtime = startRealtime();
         const stopNotifications = startMessageNotifications();
         const stopEvents = subscribeChatEvents((event) => {
@@ -83,7 +83,15 @@ export const useChatRealtime = () => {
             if (event.type === 'sendError') {
                 dispatch(messageSendFailed({ messageId: event.messageId, reason: event.reason }));
             }
-            if (event.type === 'unread') dispatch(unreadTotalChanged(event.total));
+            if (event.type === 'unread') {
+                dispatch(
+                    unreadCountsChanged({
+                        total: event.total,
+                        groupTotal: event.groupTotal,
+                        directTotal: event.directTotal,
+                    }),
+                );
+            }
         });
         return () => {
             stopRealtime();
@@ -93,7 +101,7 @@ export const useChatRealtime = () => {
     }, [dispatch]);
 };
 
-export const useUnreadTotal = (): number => useAppSelector((state) => state.chat.unreadTotal);
+export const useUnreadCounts = () => useAppSelector((state) => state.chat.unreadCounts);
 
 export const useChat = () => {
     const dispatch = useAppDispatch();

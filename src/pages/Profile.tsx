@@ -97,7 +97,7 @@ const AvatarUploader = ({ name, avatarUrl, onChange }: AvatarUploaderProps) => {
                 <button
                     type="button"
                     onClick={() => inputRef.current?.click()}
-                    className="flex items-center gap-2 self-start rounded-xl border border-line bg-white px-4 py-2.5 text-[13px] font-medium text-ink transition hover:border-forest-soft"
+                    className="flex items-center gap-2 self-start rounded-xl border border-line bg-surface px-4 py-2.5 text-[13px] font-medium text-ink transition hover:border-forest-soft"
                 >
                     <i className="fa-solid fa-camera" aria-hidden="true"></i>
                     Đổi ảnh đại diện
@@ -237,7 +237,7 @@ const ProfileForm = ({
                         type="button"
                         onClick={onReset}
                         disabled={!isDirty || saving}
-                        className="rounded-xl border border-line bg-white px-5 py-2.5 text-[13px] font-medium text-ink transition hover:border-forest-soft disabled:opacity-50"
+                        className="rounded-xl border border-line bg-surface px-5 py-2.5 text-[13px] font-medium text-ink transition hover:border-forest-soft disabled:opacity-50"
                     >
                         Hủy
                     </button>
@@ -328,7 +328,7 @@ export default function Profile() {
     const { status, profile, statuses, retry } = useProfile();
 
     return (
-        <div className="ui-isolated min-w-0 flex-1 bg-white">
+        <div className="ui-isolated min-w-0 flex-1 bg-surface">
             <header className="mx-12 border-b border-line pb-6 pt-10">
                 <h1 className="text-[28px] font-semibold text-ink">Hồ sơ của bạn</h1>
                 <p className="mt-2 text-sm text-slate">Một chút về bạn, để những lời chào gần gũi hơn.</p>

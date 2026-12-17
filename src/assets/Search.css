@@ -3,7 +3,7 @@
     flex: 1;
     min-width: 0;
     height: 100%;
-    background-color: #ffffff;
+    background-color: var(--color-surface);
 }
 
 .search-main {
@@ -15,14 +15,14 @@
 
 .search-title {
     margin: 0;
-    color: #1f2937;
+    color: var(--color-ink);
     font-size: 26px;
     font-weight: 700;
 }
 
 .search-subtitle {
     margin: 8px 0 24px;
-    color: #6b7280;
+    color: var(--color-slate);
     font-size: 14px;
     line-height: 1.6;
 }
@@ -45,7 +45,7 @@
     position: absolute;
     top: 50%;
     left: 16px;
-    color: #9ca3af;
+    color: var(--color-mist);
     transform: translateY(-50%);
 }
 
@@ -54,21 +54,25 @@
     width: 100%;
     height: 46px;
     padding: 0 16px 0 44px;
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--color-line);
     border-radius: 12px;
     outline: none;
-    background-color: #f7f7f4;
-    color: #1f2937;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
     font-size: 14px;
 }
 
+.search-input-field::placeholder {
+    color: var(--color-mist);
+}
+
 .search-input-field:focus {
-    border-color: #2d5a4c;
-    box-shadow: 0 0 0 3px rgb(45 90 76 / 12%);
+    border-color: var(--color-forest-soft);
+    box-shadow: 0 0 0 3px rgb(45 90 76 / 18%);
 }
 
 .search-input-field[aria-invalid='true'] {
-    border-color: #c0392b;
+    border-color: var(--color-danger);
 }
 
 .search-submit-btn,
@@ -82,7 +86,7 @@
     padding: 0 18px;
     border: 0;
     border-radius: 12px;
-    background: #1c3a32;
+    background: var(--color-forest);
     color: #ffffff;
     font-size: 14px;
     font-weight: 600;
@@ -92,7 +96,7 @@
 
 .search-submit-btn:hover:not(:disabled),
 .search-message-btn:hover {
-    background: #2d5a4c;
+    background: var(--color-forest-soft);
 }
 
 .search-submit-btn:disabled {
@@ -109,15 +113,15 @@
     margin: 0;
     padding: 14px 16px;
     border-radius: 10px;
-    background: #f7f7f4;
-    color: #5f6e68;
+    background: var(--color-paper);
+    color: var(--color-slate);
     font-size: 14px;
     line-height: 1.6;
 }
 
 .search-feedback-error {
-    background: #fff5f4;
-    color: #a93226;
+    background: var(--color-danger-soft);
+    color: var(--color-danger);
 }
 
 .search-user-result {
@@ -126,9 +130,9 @@
     gap: 14px;
     max-width: 648px;
     padding: 16px;
-    border: 1px solid #e8e9e4;
+    border: 1px solid var(--color-line);
     border-radius: 14px;
-    background: #ffffff;
+    background: var(--color-surface);
 }
 
 .search-user-details {
@@ -139,7 +143,7 @@
 .search-user-name {
     margin: 0;
     overflow: hidden;
-    color: #1f2a26;
+    color: var(--color-ink);
     font-size: 15px;
     font-weight: 600;
     text-overflow: ellipsis;
@@ -148,7 +152,7 @@
 
 .search-user-hint {
     margin: 4px 0 0;
-    color: #98a39e;
+    color: var(--color-mist);
     font-size: 12px;
 }
 

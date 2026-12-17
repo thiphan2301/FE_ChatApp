@@ -9,6 +9,7 @@ import {
     isSameDay,
     parseDateTime,
 } from '../../utils/helpers';
+import { AttachmentMessage } from './AttachmentParts';
 import { ImagePreviewModal } from './ImagePreviewModal';
 import { ReplyQuote } from './ReplyParts';
 
@@ -39,7 +40,7 @@ const HighlightedText = ({ text, query }: { text: string; query: string }) => {
     ranges.forEach(([start, end]) => {
         if (start > cursor) parts.push(text.slice(cursor, start));
         parts.push(
-            <mark key={start} className="rounded bg-yellow-200 px-0.5 text-ink">
+            <mark key={start} className="rounded bg-yellow-200 dark:bg-yellow-500/35 px-0.5 text-ink">
                 {text.slice(start, end)}
             </mark>,
         );
@@ -75,7 +76,7 @@ export const CopyMessageButton = ({ text }: { text: string }) => {
     );
 };
 
-export const ForwardedBadge = ({ from }: { from: string }) => (
+const ForwardedBadge = ({ from }: { from: string }) => (
     <p className="flex items-center gap-1.5 text-[11px] italic text-slate">
         <i className="fa-solid fa-share text-[10px]" aria-hidden="true"></i>
         <span>Đã chuyển tiếp từ {from}</span>
@@ -141,6 +142,7 @@ const MessageBubble = ({
                         />
                     </button>
                 )}
+                {message.attachment && <AttachmentMessage attachment={message.attachment} />}
                 {message.text && (
                     <p className="whitespace-pre-line break-words">
                         <HighlightedText text={message.text} query={highlightQuery} />

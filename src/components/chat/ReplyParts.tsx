@@ -23,7 +23,7 @@ export const ReplyQuote = ({ replyTo, onJump }: ReplyQuoteProps) => {
             <button
                 type="button"
                 onClick={() => onJump(replyTo.messageId!)}
-                className="w-full rounded-r-lg border-l-2 border-forest-soft bg-black/[0.04] px-2.5 py-1.5 text-left transition hover:bg-black/[0.07]"
+                className="w-full rounded-r-lg border-l-2 border-forest-soft bg-black/[0.04] dark:bg-white/[0.06] px-2.5 py-1.5 text-left transition hover:bg-black/[0.07] dark:hover:bg-white/[0.1]"
             >
                 {content}
             </button>
@@ -31,7 +31,7 @@ export const ReplyQuote = ({ replyTo, onJump }: ReplyQuoteProps) => {
     }
 
     return (
-        <div className="w-full rounded-r-lg border-l-2 border-forest-soft bg-black/[0.04] px-2.5 py-1.5 text-left">
+        <div className="w-full rounded-r-lg border-l-2 border-forest-soft bg-black/[0.04] dark:bg-white/[0.06] px-2.5 py-1.5 text-left">
             {content}
         </div>
     );
@@ -56,7 +56,7 @@ export const ReplyBanner = ({ replyTo, onCancel }: ReplyBannerProps) => (
             type="button"
             onClick={onCancel}
             aria-label="Hủy trả lời"
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate transition hover:bg-white hover:text-ink"
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate transition hover:bg-surface hover:text-ink"
         >
             <i className="fa-solid fa-xmark text-xs" aria-hidden="true"></i>
         </button>

@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { IconButton, Toggle } from '../common/Controls';
 import { UserAvatar } from '../common/UserAvatar';
-import type { Conversation, ConversationMember, SharedPhoto } from '../../types';
-import { describeMember } from '../../utils/helpers';
+import type { Conversation, ConversationMember, SharedFile, SharedPhoto } from '../../types';
+import { describeMember, formatFileSize, formatSharedDay } from '../../utils/helpers';
+import { FileAttachment } from './AttachmentParts';
 import { ImagePreviewModal } from './ImagePreviewModal';
 
 const MEMBER_PREVIEW_COUNT = 3;
@@ -56,7 +57,7 @@ const MemberList = ({ members, roomName, canInvite, onSelectMember }: MemberList
                         <button
                             type="button"
                             onClick={() => onSelectMember(member)}
-                            className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-1.5 text-left transition hover:bg-white"
+                            className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-1.5 text-left transition hover:bg-surface"
                         >
                             <UserAvatar name={member.name} imageUrl={member.avatarUrl} size="sm" />
                             <div className="min-w-0">
@@ -82,19 +83,20 @@ const MemberList = ({ members, roomName, canInvite, onSelectMember }: MemberList
 
 interface SharedMediaProps {
     photos: SharedPhoto[];
+    files: SharedFile[];
 }
 
-const SharedMedia = ({ photos }: SharedMediaProps) => {
+const SharedMedia = ({ photos, files }: SharedMediaProps) => {
     const [previewPhoto, setPreviewPhoto] = useState<SharedPhoto | null>(null);
 
     return (
-        <section aria-label="Ảnh đã chia sẻ" className="flex flex-col gap-3">
+        <section aria-label="Ảnh và tệp đã chia sẻ" className="flex flex-col gap-3">
             <div className="flex items-center justify-between">
-                <h3 className="text-[13px] font-semibold text-ink">Ảnh đã chia sẻ</h3>
+                <h3 className="text-[13px] font-semibold text-ink">Ảnh &amp; tệp đã chia sẻ</h3>
                 <i className="fa-solid fa-chevron-right text-[10px] text-slate" aria-hidden="true"></i>
             </div>
-            {photos.length === 0 && (
-                <p className="text-[13px] text-mist">Chưa có ảnh nào được chia sẻ.</p>
+            {photos.length === 0 && files.length === 0 && (
+                <p className="text-[13px] text-mist">Chưa có ảnh hoặc tệp nào được chia sẻ.</p>
             )}
             {photos.length > 0 && (
                 <ul className="grid grid-cols-3 gap-2">
@@ -112,6 +114,15 @@ const SharedMedia = ({ photos }: SharedMediaProps) => {
                     ))}
                 </ul>
             )}
+            {files.map((file) => (
+                <FileAttachment
+                    key={file.id}
+                    fileName={file.fileName}
+                    subtitle={`${formatSharedDay(file.sharedAt)} · ${formatFileSize(file.sizeBytes)}`}
+                    downloadUrl={file.url}
+                    bordered
+                />
+            ))}
             {previewPhoto && (
                 <ImagePreviewModal
                     imageUrl={previewPhoto.url}
@@ -173,7 +184,7 @@ export const GroupInfoPanel = ({
             </div>
 
             <div className="border-b border-line px-5 py-4">
-                <SharedMedia photos={conversation.sharedPhotos} />
+                <SharedMedia photos={conversation.sharedPhotos} files={conversation.sharedFiles} />
             </div>
 
             {isGroup && (

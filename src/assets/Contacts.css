@@ -1,25 +1,27 @@
 .contacts-layout {
     display: flex;
-    height: 100vh;
-    width: 100vw;
-    background-color: #ffffff;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    background-color: var(--color-surface);
+    font-family: var(--font-sans);
     margin: 0;
     padding: 0;
 }
 
 .contacts-main-content {
     flex: 1;
-    height: 100vh;
+    height: 100%;
+    overflow-y: auto;
     padding: 32px 40px;
-    background-color: #ffffff;
+    background-color: var(--color-surface);
 }
 
 /* Tiêu đề trang */
 .contacts-title {
     font-size: 26px;
     font-weight: 700;
-    color: #111;
+    color: var(--color-ink);
     margin-bottom: 24px;
     margin-top: 0;
 }
@@ -31,7 +33,7 @@
 
 .contacts-search-label {
     font-size: 14px;
-    color: #4b5563;
+    color: var(--color-slate);
     margin-bottom: 8px;
 }
 
@@ -45,22 +47,27 @@
     width: 100%;
     padding: 12px 16px;
     padding-right: 40px;
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--color-line);
     border-radius: 12px;
     font-size: 14px;
     outline: none;
     transition: border-color 0.2s;
-    background-color: #fff;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+}
+
+.contacts-search-input::placeholder {
+    color: var(--color-mist);
 }
 
 .contacts-search-input:focus {
-    border-color: #9ca3af;
+    border-color: var(--color-forest-soft);
 }
 
 .contacts-search-icon {
     position: absolute;
     right: 16px;
-    color: #9ca3af;
+    color: var(--color-mist);
     font-size: 14px;
     pointer-events: none;
 }
@@ -69,7 +76,7 @@
 .contacts-tabs {
     display: flex;
     gap: 24px;
-    border-bottom: 1px solid #e5e7eb;
+    border-bottom: 1px solid var(--color-line);
     margin-bottom: 24px;
 }
 
@@ -78,14 +85,14 @@
     border: none;
     font-size: 14px;
     font-weight: 500;
-    color: #6b7280;
+    color: var(--color-slate);
     padding: 0 0 12px 0;
     cursor: pointer;
     position: relative;
 }
 
 .contacts-tab-btn.active {
-    color: #111827;
+    color: var(--color-ink);
     font-weight: 600;
 }
 
@@ -96,12 +103,12 @@
     left: 0;
     right: 0;
     height: 2px;
-    background-color: #14261C;
+    background-color: var(--color-forest-soft);
 }
 
 .contacts-tab-btn span {
     font-weight: 400;
-    color: #9ca3af;
+    color: var(--color-mist);
     margin-left: 4px;
 }
 
@@ -113,7 +120,7 @@
 .contacts-section-header {
     font-size: 11px;
     font-weight: 700;
-    color: #9ca3af;
+    color: var(--color-mist);
     letter-spacing: 0.05em;
     margin-bottom: 16px;
     text-transform: uppercase;
@@ -128,7 +135,7 @@
 
 .contacts-sort {
     font-size: 12px;
-    color: #6b7280;
+    color: var(--color-slate);
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -144,7 +151,7 @@
 .contacts-empty {
     margin: 0;
     padding: 20px 0;
-    color: #6b7280;
+    color: var(--color-slate);
     font-size: 13px;
 }
 
@@ -200,29 +207,29 @@
     width: 12px;
     height: 12px;
     background-color: #10b981;
-    border: 2px solid #ffffff;
+    border: 2px solid var(--color-surface);
     border-radius: 50%;
 }
 
 .contacts-name {
     font-size: 14px;
     font-weight: 600;
-    color: #111827;
+    color: var(--color-ink);
     margin-bottom: 2px;
 }
 
 .contacts-subtext {
     font-size: 12px;
-    color: #9ca3af;
+    color: var(--color-mist);
 }
 
 .contacts-status {
     font-size: 12px;
-    color: #9ca3af;
+    color: var(--color-mist);
 }
 
 .contacts-status.online {
-    color: #059669;
+    color: #10b981;
     font-weight: 500;
 }
 
@@ -233,9 +240,9 @@
 }
 
 .btn-secondary {
-    background-color: #ffffff;
-    border: 1px solid #e5e7eb;
-    color: #374151;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-line);
+    color: var(--color-ink);
     padding: 8px 16px;
     border-radius: 10px;
     font-size: 13px;
@@ -245,12 +252,12 @@
 }
 
 .btn-secondary:hover {
-    background-color: #f9fafb;
+    background-color: var(--color-paper);
 }
 
 .btn-primary {
-    background-color: #14261C;
-    border: 1px solid #14261C;
+    background-color: var(--color-forest-soft);
+    border: 1px solid var(--color-forest-soft);
     color: #ffffff;
     padding: 8px 16px;
     border-radius: 10px;
@@ -273,7 +280,7 @@
 .icon-btn {
     background: none;
     border: none;
-    color: #6b7280;
+    color: var(--color-slate);
     font-size: 16px;
     cursor: pointer;
     padding: 6px;
@@ -282,6 +289,6 @@
 }
 
 .icon-btn:hover {
-    color: #111827;
-    background-color: #e5e7eb;
+    color: var(--color-ink);
+    background-color: var(--color-paper);
 }

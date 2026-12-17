@@ -146,7 +146,6 @@ class WebSocketService {
         this.sendMessage(event, data || {});
     }
 
-    // Promise-based request với timeout (dùng cho Login, Register)
     public request<T = ServerResponse>(
         sendEvent: string,
         listenEvent: string,
@@ -170,7 +169,6 @@ class WebSocketService {
                 this.sendMessage(sendEvent, data ?? {});
             });
 
-            // Kích hoạt kết nối nếu chưa có
             this.connect();
         });
     }

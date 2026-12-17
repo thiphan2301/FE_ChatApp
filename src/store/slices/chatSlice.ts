@@ -19,10 +19,12 @@ import type {
     ConversationSummary,
     ForwardTarget,
     SendMessageOptions,
+    SharedFile,
     SharedPhoto,
     UserMessage,
 } from '../../types';
 import { parseDateTime } from '../../utils/helpers';
+import { formatAttachmentLabel } from '../../utils/messageCodec';
 import { signOutUser } from '../actions';
 import { createAppAsyncThunk, getErrorMessage } from '../hooks';
 import type { RootState } from '../index';
@@ -39,6 +41,12 @@ interface Presence {
     online: Record<string, boolean>;
 }
 
+interface UnreadCounts {
+    total: number;
+    groupTotal: number;
+    directTotal: number;
+}
+
 export interface ChatState {
     summaries: ConversationSummary[];
     summariesStatus: LoadStatus;
@@ -52,7 +60,7 @@ export interface ChatState {
     presence: Presence | null;
     notice: string | null;
     offline: boolean;
-    unreadTotal: number;
+    unreadCounts: UnreadCounts;
 }
 
 const initialState: ChatState = {
@@ -68,7 +76,7 @@ const initialState: ChatState = {
     presence: null,
     notice: null,
     offline: false,
-    unreadTotal: 0,
+    unreadCounts: { total: 0, groupTotal: 0, directTotal: 0 },
 };
 
 export const activeIdOf = (chat: ChatState): string | null => {
@@ -94,13 +102,13 @@ const findFirstUnreadId = (messages: UserMessage[], unreadCount: number): string
     unreadCount > 0 ? messages[Math.max(messages.length - unreadCount, 0)]?.id : undefined;
 
 const toPreview = (message: UserMessage, fromMe: boolean): string => {
-    const body = message.text.trim()
-        ? message.imageUrl
-            ? `[Hình ảnh] ${message.text}`
-            : message.text
+    const attachmentLabel = message.attachment
+        ? formatAttachmentLabel(message.attachment)
         : message.imageUrl
           ? '[Hình ảnh]'
           : '';
+    const trimmed = message.text.trim();
+    const body = trimmed ? (attachmentLabel ? `${attachmentLabel} ${trimmed}` : trimmed) : attachmentLabel;
     return `${fromMe ? 'Bạn' : message.senderId}: ${body}`;
 };
 
@@ -108,6 +116,14 @@ const mergeSharedPhotos = (existing: SharedPhoto[], incoming: UserMessage[], pre
     const added = incoming
         .filter((msg) => Boolean(msg.imageUrl) && !existing.some((photo) => photo.id === msg.id))
         .map((msg) => ({ id: msg.id, url: msg.imageUrl as string, alt: msg.text || 'Hình ảnh' }));
+    if (added.length === 0) return existing;
+    return prepend ? [...added.reverse(), ...existing] : [...existing, ...added.reverse()];
+};
+
+const mergeSharedFiles = (existing: SharedFile[], incoming: UserMessage[], prepend: boolean): SharedFile[] => {
+    const added = incoming
+        .filter((msg) => Boolean(msg.attachment) && !existing.some((file) => file.id === msg.id))
+        .map((msg) => ({ ...msg.attachment!, id: msg.id, sharedAt: msg.sentAt }));
     if (added.length === 0) return existing;
     return prepend ? [...added.reverse(), ...existing] : [...existing, ...added.reverse()];
 };
@@ -267,6 +283,7 @@ export const forwardToTarget = createAppAsyncThunk<void, { target: ForwardTarget
             await forwardMessage(target, message.text, {
                 forwardedFrom: message.forwardedFrom || message.senderId,
                 imageUrl: message.imageUrl,
+                attachment: message.attachment,
             });
         } catch (error) {
             return rejectWithValue(getErrorMessage(error, FORWARD_FAILED_MESSAGE));
@@ -296,6 +313,7 @@ const appendMessage = (conversation: Conversation, message: UserMessage): void =
     if (conversation.messages.some((item) => item.id === message.id)) return;
     conversation.messages = [...conversation.messages, message];
     conversation.sharedPhotos = mergeSharedPhotos(conversation.sharedPhotos, [message], true);
+    conversation.sharedFiles = mergeSharedFiles(conversation.sharedFiles, [message], true);
 };
 
 const addRoom = (state: ChatState, room: ConversationSummary): void => {
@@ -349,6 +367,9 @@ const chatSlice = createSlice({
                 state.conversation.sharedPhotos = state.conversation.sharedPhotos.filter(
                     (photo) => photo.id !== messageId,
                 );
+                state.conversation.sharedFiles = state.conversation.sharedFiles.filter(
+                    (file) => file.id !== messageId,
+                );
             }
             state.notice = reason;
         },
@@ -358,8 +379,8 @@ const chatSlice = createSlice({
         offlineChanged(state, action: PayloadAction<boolean>) {
             state.offline = action.payload;
         },
-        unreadTotalChanged(state, action: PayloadAction<number>) {
-            state.unreadTotal = action.payload;
+        unreadCountsChanged(state, action: PayloadAction<UnreadCounts>) {
+            state.unreadCounts = action.payload;
         },
     },
     extraReducers: (builder) => {
@@ -405,6 +426,7 @@ const chatSlice = createSlice({
                 state.conversation.messages = [...messages, ...state.conversation.messages];
                 state.conversation.hasMoreMessages = hasMore;
                 state.conversation.sharedPhotos = mergeSharedPhotos(state.conversation.sharedPhotos, messages, false);
+                state.conversation.sharedFiles = mergeSharedFiles(state.conversation.sharedFiles, messages, false);
             })
             .addCase(fetchOlderMessages.rejected, (state, action) => {
                 state.loadingOlder = false;
@@ -468,7 +490,7 @@ export const {
     messageSendFailed,
     noticeDismissed,
     offlineChanged,
-    unreadTotalChanged,
+    unreadCountsChanged,
 } = chatSlice.actions;
 
 export default chatSlice.reducer;

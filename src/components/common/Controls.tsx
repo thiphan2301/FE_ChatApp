@@ -16,7 +16,7 @@ export const Toggle = ({ checked, onChange, label }: ToggleProps) => (
         aria-label={label}
         onClick={() => onChange(!checked)}
         className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${
-            checked ? 'bg-forest-soft' : 'bg-[#e3e6e2]'
+            checked ? 'bg-forest-soft' : 'bg-[#e3e6e2] dark:bg-line'
         }`}
     >
     <span
@@ -55,7 +55,7 @@ export const SegmentedControl = <T extends string>({
                     aria-pressed={selected}
                     onClick={() => onChange(option.value)}
                     className={`min-w-16 rounded-lg px-4 py-1.5 text-xs font-medium transition ${
-                        selected ? 'bg-white text-forest-soft shadow-sm' : 'text-slate hover:text-ink'
+                        selected ? 'bg-surface text-forest-soft shadow-sm' : 'text-slate hover:text-ink'
                     }`}
                 >
                     {option.label}

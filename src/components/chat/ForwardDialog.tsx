@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { UserAvatar } from '../common/UserAvatar';
 import { useClickOutside } from '../../hooks/useClickOutside';
 import { checkUserExists, getForwardTargets } from '../../services/chatService';
-import type { ForwardTarget } from '../../types';
+import type { Attachment, ForwardTarget } from '../../types';
 import { normalizeText } from '../../utils/helpers';
+import { formatAttachmentLabel } from '../../utils/messageCodec';
 
 interface ForwardDialogProps {
     previewText: string;
     previewImageUrl?: string;
+    previewAttachment?: Attachment;
     initialTargets?: ForwardTarget[];
     onForward: (target: ForwardTarget) => Promise<void>;
     onClose: () => void;
@@ -16,6 +18,7 @@ interface ForwardDialogProps {
 export const ForwardDialog = ({
     previewText,
     previewImageUrl,
+    previewAttachment,
     initialTargets = [],
     onForward,
     onClose,
@@ -113,7 +116,7 @@ export const ForwardDialog = ({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="forward-dialog-title"
-                className="flex max-h-[82vh] w-full max-w-[440px] flex-col rounded-3xl bg-white p-6 shadow-xl"
+                className="flex max-h-[82vh] w-full max-w-[440px] flex-col rounded-3xl bg-surface p-6 shadow-xl"
             >
                 <div className="flex items-center justify-between">
                     <h2 id="forward-dialog-title" className="text-lg font-semibold text-ink">
@@ -137,8 +140,25 @@ export const ForwardDialog = ({
                             className="h-12 w-12 shrink-0 rounded-xl object-cover"
                         />
                     )}
+                    {!previewImageUrl && previewAttachment && (
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sage text-forest-soft">
+                            <i
+                                className={
+                                    previewAttachment.mimeType.startsWith('audio/')
+                                        ? 'fa-solid fa-microphone'
+                                        : 'fa-regular fa-file-lines'
+                                }
+                                aria-hidden="true"
+                            ></i>
+                        </span>
+                    )}
                     <p className="line-clamp-2 min-w-0 flex-1 text-xs text-slate">
-                        {previewText || (previewImageUrl ? 'Hình ảnh' : '')}
+                        {previewText ||
+                            (previewAttachment
+                                ? formatAttachmentLabel(previewAttachment)
+                                : previewImageUrl
+                                  ? 'Hình ảnh'
+                                  : '')}
                     </p>
                 </div>
 

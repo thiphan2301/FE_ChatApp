@@ -33,7 +33,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --text: #9ca3af;
     --text-h: #f3f4f6;
     --bg: #16171d;
@@ -47,7 +47,7 @@
             rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
   }
 
-  #social .button-icon {
+  :root:not([data-theme="light"]) #social .button-icon {
     filter: invert(1) brightness(2);
   }
 }
@@ -114,10 +114,11 @@ code {
 }
 
 @import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme {
-  --font-sans: 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
-  --font-serif: 'Lora', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Be Vietnam Pro', 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-serif: 'Playfair Display', 'Lora', Georgia, 'Times New Roman', serif;
 
   --color-forest: #1f3b32;
   --color-forest-soft: #2d5a4c;
@@ -126,6 +127,7 @@ code {
   --color-sage-line: #d6e0d8;
   --color-cream: #f5f5f2;
   --color-paper: #faf9f6;
+  --color-surface: #ffffff;
   --color-sand: #eee4d7;
   --color-bubble: #f1f1ed;
   --color-ink: #1f2a26;
@@ -134,6 +136,55 @@ code {
   --color-line: #e8e9e4;
   --color-danger: #c0392b;
   --color-danger-soft: #fbeceb;
+}
+
+:root[data-theme="light"] {
+  --text: #6b6375;
+  --text-h: #08060d;
+  --bg: #ffffff;
+  --border: #e5e4e7;
+  --code-bg: #f4f3ec;
+}
+
+:root[data-theme="dark"] {
+  --text: #aeb9b3;
+  --text-h: #edf2ef;
+  --bg: #121614;
+  --border: #2c332f;
+  --code-bg: #1c221f;
+
+  --color-forest: #132620;
+  --color-forest-soft: #2e6b58;
+  --color-forest-deep: #245747;
+  --color-sage: #1e332b;
+  --color-sage-line: #2a443a;
+  --color-cream: #101412;
+  --color-paper: #171c1a;
+  --color-surface: #1d2320;
+  --color-sand: #2d2924;
+  --color-bubble: #252c29;
+  --color-ink: #edf2ef;
+  --color-slate: #aeb9b3;
+  --color-mist: #8a9790;
+  --color-line: #2d3531;
+  --color-danger: #f07b70;
+  --color-danger-soft: #3a1f1d;
+}
+
+:root[data-theme="dark"] .text-forest-soft {
+  color: #5cc49e;
+}
+
+:root[data-theme="dark"] .border-forest-soft {
+  border-color: #5cc49e;
+}
+
+:root[data-theme="dark"] .hover\:text-forest-soft:hover {
+  color: #5cc49e;
+}
+
+:root[data-theme="dark"] .hover\:border-forest-soft:hover {
+  border-color: #5cc49e;
 }
 
 .ui-isolated {
@@ -159,7 +210,7 @@ code {
   line-height: 1.5;
   letter-spacing: normal;
   color: var(--color-ink);
-  color-scheme: light;
+  color-scheme: inherit;
 }
 
 .ui-isolated :where(h1, h2, p) {
