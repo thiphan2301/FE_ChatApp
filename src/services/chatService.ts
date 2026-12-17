@@ -59,12 +59,17 @@ interface RawRoomMessage {
 }
 
 interface RawRoomData {
+    userList?: RawRoomMember[] | RawRoomMember | string[] | null;
     name?: string;
     user?: RawRoomMember[] | RawRoomMember | string[] | null;
     users?: RawRoomMember[] | RawRoomMember | string[] | null;
     members?: RawRoomMember[] | RawRoomMember | string[] | null;
+    chatData?: RawRoomMessage[] | null;
     chatMess?: RawRoomMessage[] | null;
 }
+
+const getRoomMessages = (room: RawRoomData): RawRoomMessage[] =>
+    room.chatData ?? room.chatMess ?? [];
 
 interface RoomPrefs {
     mutedIds: string[];
@@ -362,9 +367,10 @@ const extractSharedFiles = (messages: UserMessage[]): SharedFile[] =>
 export const getConversation = async (roomId: string): Promise<Conversation> => {
     const response = await request('GET_ROOM_CHAT_MES', { name: roomId, page: 1 });
     const room = (response.data ?? {}) as RawRoomData;
+    const rawMessages = getRoomMessages(room);
     const prefs = readPrefs();
-    const messages = mergeRoomMessages(roomId, toMessages(room.chatMess));
-    const rawMembers = room.user ?? room.users ?? room.members;
+    const messages = mergeRoomMessages(roomId, toMessages(rawMessages));
+    const rawMembers = room.userList ?? room.user ?? room.users ?? room.members;
     return {
         id: roomId,
         type: 'group',
@@ -372,9 +378,9 @@ export const getConversation = async (roomId: string): Promise<Conversation> => 
         description: DEFAULT_ROOM_PREVIEW,
         muted: prefs.mutedIds.includes(roomId),
         currentUserId: getUsername(),
-        members: toMembers(rawMembers, room.chatMess),
+        members: toMembers(rawMembers, rawMessages),
         messages,
-        hasMoreMessages: (room.chatMess ?? []).length >= MESSAGE_PAGE_SIZE,
+        hasMoreMessages: rawMessages.length >= MESSAGE_PAGE_SIZE,
         sharedPhotos: extractSharedPhotos(messages),
         sharedFiles: extractSharedFiles(messages),
     };
@@ -386,11 +392,12 @@ export const getOlderMessages = async (
 ): Promise<{ messages: UserMessage[]; hasMore: boolean }> => {
     const response = await request('GET_ROOM_CHAT_MES', { name: roomId, page });
     const room = (response.data ?? {}) as RawRoomData;
-    const messages = toMessages(room.chatMess);
+    const rawMessages = getRoomMessages(room);
+    const messages = toMessages(rawMessages);
     mergeRoomMessages(roomId, messages);
     return {
         messages,
-        hasMore: (room.chatMess ?? []).length >= MESSAGE_PAGE_SIZE,
+        hasMore: rawMessages.length >= MESSAGE_PAGE_SIZE,
     };
 };
 
