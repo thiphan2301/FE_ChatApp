@@ -2,9 +2,12 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { SegmentedControl, StatusPanel, Toggle } from '../components/common/Controls';
 import { UserAvatar } from '../components/common/UserAvatar';
-import { useAsyncData } from '../hooks/useAsyncData';
-import { getCurrentUser, getSettings, signOut, updateSettings } from '../services/accountService';
+import { useProfile } from '../hooks/useProfile';
+import { useSettings } from '../hooks/useSettings';
 import { requestNotificationAccess } from '../services/notificationService';
+import { signOutUser } from '../store/actions';
+import { useAppDispatch } from '../store/hooks';
+import { changeSettings as changeSettingsThunk } from '../store/slices/settingsSlice';
 import type {
     AccountSettings,
     MessagePermission,
@@ -36,27 +39,6 @@ const THEME_OPTIONS: { value: ThemeMode; label: string }[] = [
 ];
 
 const APP_VERSION_LABEL = 'Phiên bản 1.0';
-
-const loadSettingsPage = async () => {
-    const [settings, user] = await Promise.all([getSettings(), getCurrentUser()]);
-    return { settings, user };
-};
-
-const useSettingsPage = () => {
-    const { status, data, retry, updateData } = useAsyncData(loadSettingsPage, 'settings');
-
-    const changeSettings = async (payload: UpdateSettingsPayload) => {
-        const previous = data?.settings;
-        updateData((current) => ({ ...current, settings: { ...current.settings, ...payload } }));
-        try {
-            await updateSettings(payload);
-        } catch {
-            if (previous) updateData((current) => ({ ...current, settings: previous }));
-        }
-    };
-
-    return { status, data, retry, changeSettings };
-};
 
 interface SettingRowProps {
     label: string;
@@ -308,12 +290,27 @@ const SettingsNav = ({ user, activeSection, onSelect, onSignOut }: SettingsNavPr
 
 export default function Settings() {
     const navigate = useNavigate();
-    const { status, data, retry, changeSettings } = useSettingsPage();
+    const dispatch = useAppDispatch();
+    const settingsState = useSettings();
+    const profileState = useProfile();
     const [activeSection, setActiveSection] = useState<SettingsSectionId>('notifications');
+    const { settings } = settingsState;
+    const { profile } = profileState;
 
-    if (status !== 'ready' || !data) {
-        return <StatusPanel variant={status === 'error' ? 'error' : 'loading'} onRetry={retry} />;
+    if (settingsState.status !== 'succeeded' || profileState.status !== 'succeeded' || !settings || !profile) {
+        const failed = settingsState.status === 'failed' || profileState.status === 'failed';
+        return (
+            <StatusPanel
+                variant={failed ? 'error' : 'loading'}
+                onRetry={() => {
+                    settingsState.retry();
+                    profileState.retry();
+                }}
+            />
+        );
     }
+
+    const changeSettings = (payload: UpdateSettingsPayload) => void dispatch(changeSettingsThunk(payload));
 
     const handleSelectSection = (section: SettingsSectionId) => {
         setActiveSection(section);
@@ -323,11 +320,11 @@ export default function Settings() {
     return (
         <div className="ui-isolated flex h-full min-w-0 flex-1">
             <SettingsNav
-                user={data.user}
+                user={profile}
                 activeSection={activeSection}
                 onSelect={handleSelectSection}
                 onSignOut={async () => {
-                    await signOut();
+                    await dispatch(signOutUser());
                     navigate('/login');
                 }}
             />
@@ -337,10 +334,10 @@ export default function Settings() {
                     <p className="mt-2 text-sm text-slate">Một vài điều chỉnh để thấy thoải mái hơn khi trò chuyện.</p>
                 </header>
                 <div className="border-t border-line pt-5">
-                    <NotificationSettings settings={data.settings} onChange={changeSettings} />
-                    <PrivacySettings settings={data.settings} onChange={changeSettings} />
-                    <SecuritySettings settings={data.settings} />
-                    <AppearanceSettings settings={data.settings} onChange={changeSettings} />
+                    <NotificationSettings settings={settings} onChange={changeSettings} />
+                    <PrivacySettings settings={settings} onChange={changeSettings} />
+                    <SecuritySettings settings={settings} />
+                    <AppearanceSettings settings={settings} onChange={changeSettings} />
                     <p role="status" className="flex items-center gap-2 pt-2 text-[11px] text-mist">
                         <i className="fa-regular fa-circle-check text-forest-soft" aria-hidden="true"></i>
                         Thay đổi của bạn được lưu tự động.

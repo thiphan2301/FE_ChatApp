@@ -3,8 +3,9 @@ import type { ChangeEvent, FormEvent } from 'react';
 import { FormField, StatusPanel } from '../components/common/Controls';
 import { PrimaryButton } from '../components/common/PrimaryButton';
 import { UserAvatar } from '../components/common/UserAvatar';
-import { useAsyncData } from '../hooks/useAsyncData';
-import { getCurrentUser, getStatusOptions, updateProfile } from '../services/accountService';
+import { useProfile } from '../hooks/useProfile';
+import { useAppDispatch, useAppSelector } from '../store/hooks';
+import { saveErrorCleared, saveProfile } from '../store/slices/profileSlice';
 import type { StatusOption, UserProfile } from '../types';
 import {
     AVATAR_ACCEPTED_TYPES,
@@ -21,22 +22,16 @@ import {
 } from '../utils/helpers';
 import type { ProfileErrors } from '../utils/helpers';
 
-const loadProfileData = async () => {
-    const [profile, statuses] = await Promise.all([getCurrentUser(), getStatusOptions()]);
-    return { profile, statuses };
-};
-
-const useProfileData = () => useAsyncData(loadProfileData, 'profile');
-
 type EditableField = 'displayName' | 'bio' | 'statusId' | 'avatarUrl';
 
 const EDITABLE_FIELDS: EditableField[] = ['displayName', 'bio', 'statusId', 'avatarUrl'];
 
-const useProfileForm = (initialProfile: UserProfile) => {
-    const [savedProfile, setSavedProfile] = useState(initialProfile);
-    const [draft, setDraft] = useState(initialProfile);
-    const [saving, setSaving] = useState(false);
-    const [saveFailed, setSaveFailed] = useState(false);
+const useProfileForm = (savedProfile: UserProfile) => {
+    const dispatch = useAppDispatch();
+    const saveStatus = useAppSelector((state) => state.profile.saveStatus);
+    const [draft, setDraft] = useState(savedProfile);
+    const saving = saveStatus === 'saving';
+    const saveFailed = saveStatus === 'failed';
 
     const errors: ProfileErrors = {
         displayName: validateDisplayName(draft.displayName),
@@ -46,33 +41,26 @@ const useProfileForm = (initialProfile: UserProfile) => {
 
     const setField = (field: EditableField, value: string) => {
         setDraft((current) => ({ ...current, [field]: value }));
-        setSaveFailed(false);
+        dispatch(saveErrorCleared());
     };
 
     const reset = () => {
         setDraft(savedProfile);
-        setSaveFailed(false);
+        dispatch(saveErrorCleared());
     };
 
     const save = async () => {
         if (!isDirty || !isValid || saving) return;
-        setSaving(true);
-        setSaveFailed(false);
-        try {
-            const updated = await updateProfile({
+        const result = await dispatch(
+            saveProfile({
                 displayName: draft.displayName.trim(),
                 username: draft.username,
                 bio: draft.bio,
                 statusId: draft.statusId,
                 avatarUrl: draft.avatarUrl,
-            });
-            setSavedProfile(updated);
-            setDraft(updated);
-        } catch {
-            setSaveFailed(true);
-        } finally {
-            setSaving(false);
-        }
+            }),
+        );
+        if (saveProfile.fulfilled.match(result)) setDraft(result.payload);
     };
 
     return { draft, errors, isDirty, isValid, saving, saveFailed, setField, reset, save };
@@ -337,7 +325,7 @@ const ProfileEditor = ({ profile, statuses }: ProfileEditorProps) => {
 };
 
 export default function Profile() {
-    const { status, data, retry } = useProfileData();
+    const { status, profile, statuses, retry } = useProfile();
 
     return (
         <div className="ui-isolated min-w-0 flex-1 bg-white">
@@ -345,11 +333,11 @@ export default function Profile() {
                 <h1 className="text-[28px] font-semibold text-ink">Hồ sơ của bạn</h1>
                 <p className="mt-2 text-sm text-slate">Một chút về bạn, để những lời chào gần gũi hơn.</p>
             </header>
-            {status === 'ready' && data ? (
-                <ProfileEditor profile={data.profile} statuses={data.statuses} />
+            {status === 'succeeded' && profile ? (
+                <ProfileEditor profile={profile} statuses={statuses} />
             ) : (
                 <div className="h-96">
-                    <StatusPanel variant={status === 'error' ? 'error' : 'loading'} onRetry={retry} />
+                    <StatusPanel variant={status === 'failed' ? 'error' : 'loading'} onRetry={retry} />
                 </div>
             )}
         </div>
