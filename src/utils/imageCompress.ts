@@ -1,3 +1,5 @@
+import { postFormData } from '../services/httpClient';
+
 const MAX_UPLOAD_DIMENSION = 1600;
 const JPEG_UPLOAD_QUALITY = 0.85;
 const COMPRESS_THRESHOLD_BYTES = 800 * 1024;
@@ -41,12 +43,11 @@ const uploadToCloudinary = async (blob: Blob, fileName: string, cloudName: strin
     formData.append('file', blob, fileName);
     formData.append('upload_preset', preset);
 
-    const response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`, {
-        method: 'POST',
-        body: formData,
-    });
-    if (!response.ok) throw new Error('Không thể tải ảnh lên Cloudinary.');
-    const data = (await response.json()) as { secure_url?: string };
+    const data = await postFormData<{ secure_url?: string }>(
+        `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`,
+        formData,
+        'Không thể tải ảnh lên Cloudinary.',
+    );
     if (!data.secure_url) throw new Error('Phản hồi từ Cloudinary không hợp lệ.');
     return data.secure_url;
 };
@@ -55,12 +56,11 @@ const uploadToImgBb = async (blob: Blob, fileName: string, apiKey: string): Prom
     const formData = new FormData();
     formData.append('image', blob, fileName);
 
-    const response = await fetch(`https://api.imgbb.com/1/upload?key=${encodeURIComponent(apiKey)}`, {
-        method: 'POST',
-        body: formData,
-    });
-    if (!response.ok) throw new Error('Không thể tải ảnh lên ImgBB.');
-    const data = (await response.json()) as { data?: { url?: string; display_url?: string } };
+    const data = await postFormData<{ data?: { url?: string; display_url?: string } }>(
+        `https://api.imgbb.com/1/upload?key=${encodeURIComponent(apiKey)}`,
+        formData,
+        'Không thể tải ảnh lên ImgBB.',
+    );
     const url = data.data?.url || data.data?.display_url;
     if (!url) throw new Error('Phản hồi từ ImgBB không hợp lệ.');
     return url;
@@ -70,12 +70,11 @@ const uploadToDevProxy = async (blob: Blob, fileName: string): Promise<string> =
     const formData = new FormData();
     formData.append('files[]', blob, fileName);
 
-    const response = await fetch('/__upload-uguu', {
-        method: 'POST',
-        body: formData,
-    });
-    if (!response.ok) throw new Error('Không thể tải ảnh lên máy chủ lưu trữ.');
-    const data = (await response.json()) as { success?: boolean; files?: { url?: string }[] };
+    const data = await postFormData<{ success?: boolean; files?: { url?: string }[] }>(
+        '/__upload-uguu',
+        formData,
+        'Không thể tải ảnh lên máy chủ lưu trữ.',
+    );
     const url = data.files?.[0]?.url;
     if (!data.success || !url) throw new Error('Không nhận được đường dẫn ảnh.');
     return url;

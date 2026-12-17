@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { FormField, SegmentedControl } from '../common/Controls';
 import { PrimaryButton } from '../common/PrimaryButton';
-import { useClickOutside } from '../../hooks/useAsyncData';
+import { useClickOutside } from '../../hooks/useClickOutside';
 import { fieldInputClass } from '../../utils/helpers';
 
 type DialogMode = 'create' | 'join';

@@ -1,8 +1,8 @@
 import React, { useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { UserAvatar } from '../common/UserAvatar';
-import { useCurrentUser } from '../../hooks/useAsyncData';
 import { useChatRealtime, useUnreadTotal } from '../../hooks/useChat';
+import { useProfile } from '../../hooks/useProfile';
 import logo from '../../assets/logo.png';
 
 const menuItems = [
@@ -35,29 +35,27 @@ const usePageTitle = (pathname: string, unreadTotal: number) => {
     }, [pathname, unreadTotal]);
 };
 
+const navItemClass = (isActive: boolean): string =>
+    `relative flex h-11 w-11 items-center justify-center rounded-xl text-base transition-all duration-200 ${
+        isActive ? 'bg-white/15 text-white' : 'text-white/55 hover:bg-white/10 hover:text-white'
+    }`;
+
 export const Sidebar: React.FC = () => {
-    const navigate = useNavigate();
     const location = useLocation();
-    const currentUser = useCurrentUser(location.pathname);
+    const { profile: currentUser } = useProfile();
     const unreadTotal = useUnreadTotal();
     useChatRealtime();
     usePageTitle(location.pathname, unreadTotal);
 
     const renderItem = (item: typeof settingsItem) => {
-        const isActive = location.pathname === item.path;
         const badge = item.id === 'groups' ? unreadTotal : 0;
         return (
-            <button
+            <NavLink
                 key={item.id}
-                onClick={() => navigate(item.path)}
+                to={item.path}
                 title={item.label}
                 aria-label={item.label}
-                aria-current={isActive ? 'page' : undefined}
-                className={`relative flex h-11 w-11 items-center justify-center rounded-xl text-base transition-all duration-200 cursor-pointer ${
-                    isActive
-                        ? 'bg-white/15 text-white'
-                        : 'text-white/55 hover:bg-white/10 hover:text-white'
-                }`}
+                className={({ isActive }) => navItemClass(isActive)}
             >
                 <i className={item.iconClass} aria-hidden="true"></i>
                 {badge > 0 && (
@@ -68,16 +66,15 @@ export const Sidebar: React.FC = () => {
                         {badge > 99 ? '99+' : badge}
                     </span>
                 )}
-            </button>
+            </NavLink>
         );
     };
 
     return (
         <aside aria-label="Thanh bên" className="ui-isolated flex h-full w-[84px] shrink-0 flex-col items-center justify-between rounded-[28px] bg-forest py-7 text-white">
             <div className="flex flex-col items-center gap-8">
-                <button
-                    type="button"
-                    onClick={() => navigate('/chat')}
+                <Link
+                    to="/chat"
                     aria-label="ChatApp - Tin nhắn"
                     className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl bg-white shadow-sm"
                 >
@@ -86,7 +83,7 @@ export const Sidebar: React.FC = () => {
                         alt=""
                         className="h-full w-full object-contain"
                     />
-                </button>
+                </Link>
 
                 <nav aria-label="Điều hướng chính" className="flex flex-col gap-3">
                     {menuItems.map(renderItem)}
@@ -95,18 +92,18 @@ export const Sidebar: React.FC = () => {
 
             <div className="flex flex-col items-center gap-4">
                 {renderItem(settingsItem)}
-                <button
-                    onClick={() => navigate('/profile')}
+                <NavLink
+                    to="/profile"
                     aria-label="Hồ sơ của bạn"
                     title="Hồ sơ"
-                    className="rounded-full transition hover:opacity-90 cursor-pointer"
+                    className="rounded-full transition hover:opacity-90"
                 >
                     <UserAvatar
                         name={currentUser?.displayName ?? ''}
                         imageUrl={currentUser?.avatarUrl}
                         size="sm"
                     />
-                </button>
+                </NavLink>
             </div>
         </aside>
     );

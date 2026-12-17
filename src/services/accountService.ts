@@ -8,7 +8,6 @@ const LOGGED_IN_USERNAME_KEY = 'username';
 const REMEMBER_ME_KEY = 'remember_me';
 const SETTINGS_STORAGE_KEY = 'chat-app.settings';
 const PROFILE_STORAGE_PREFIX = 'chat-app.profile.';
-export const PROFILE_UPDATED_EVENT = 'chat-app:profile-updated';
 
 const buildBaseProfile = (): UserProfile => {
     const username = window.localStorage.getItem(LOGGED_IN_USERNAME_KEY);
@@ -39,7 +38,6 @@ export const updateProfile = async (payload: UpdateProfilePayload): Promise<User
     await simulateLatency(400);
     const updatedProfile = { ...readProfile(), ...payload };
     window.localStorage.setItem(getProfileStorageKey(), JSON.stringify(updatedProfile));
-    window.dispatchEvent(new Event(PROFILE_UPDATED_EVENT));
     return updatedProfile;
 };
 

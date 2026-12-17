@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { IconButton } from '../common/Controls';
-import { useClickOutside } from '../../hooks/useAsyncData';
+import { useClickOutside } from '../../hooks/useClickOutside';
 
 interface EmojiCategory {
     id: string;
