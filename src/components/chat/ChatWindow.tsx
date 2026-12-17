@@ -24,42 +24,42 @@ interface ChatHeaderProps {
 }
 
 const getSubtitle = (conversation: Conversation): string => {
-    if (conversation.type === 'group') {
-        const activeCount = conversation.members.filter((member) => member.online).length;
-        return `${conversation.members.length} thành viên · ${activeCount} đang hoạt động`;
-    }
+    if (conversation.type === 'group') return '';
     const partner = conversation.members.find((member) => member.id !== conversation.currentUserId);
     return partner?.online ? 'Đang hoạt động' : 'Không hoạt động';
 };
 
-const ChatHeader = ({ conversation, infoPanelOpen, searchOpen, onToggleSearch, onToggleInfoPanel }: ChatHeaderProps) => (
-    <header className="flex shrink-0 items-center justify-between border-b border-line px-6 py-4">
-        <div className="flex min-w-0 items-center gap-3">
-            <UserAvatar name={conversation.name} imageUrl={conversation.avatarUrl} size="sm" />
-            <div className="min-w-0">
-                <h2 className="truncate text-[15px] font-semibold text-ink">{conversation.name}</h2>
-                <p className="text-xs text-slate">{getSubtitle(conversation)}</p>
+const ChatHeader = ({ conversation, infoPanelOpen, searchOpen, onToggleSearch, onToggleInfoPanel }: ChatHeaderProps) => {
+    const subtitle = getSubtitle(conversation);
+    return (
+        <header className="flex shrink-0 items-center justify-between border-b border-line px-6 py-4">
+            <div className="flex min-w-0 items-center gap-3">
+                <UserAvatar name={conversation.name} imageUrl={conversation.avatarUrl} size="sm" />
+                <div className="min-w-0">
+                    <h2 className="truncate text-[15px] font-semibold text-ink">{conversation.name}</h2>
+                    {subtitle && <p className="text-xs text-slate">{subtitle}</p>}
+                </div>
             </div>
-        </div>
-        <div className="flex items-center gap-1">
-            <IconButton
-                icon="fa-solid fa-magnifying-glass"
-                label="Tìm trong hội thoại"
-                aria-pressed={searchOpen}
-                active={searchOpen}
-                onClick={onToggleSearch}
-            />
-            <IconButton
-                icon="fa-solid fa-table-columns"
-                label={infoPanelOpen ? 'Ẩn thông tin nhóm' : 'Hiện thông tin nhóm'}
-                aria-pressed={infoPanelOpen}
-                active={infoPanelOpen}
-                onClick={onToggleInfoPanel}
-                className="max-[1100px]:hidden"
-            />
-        </div>
-    </header>
-);
+            <div className="flex items-center gap-1">
+                <IconButton
+                    icon="fa-solid fa-magnifying-glass"
+                    label="Tìm trong hội thoại"
+                    aria-pressed={searchOpen}
+                    active={searchOpen}
+                    onClick={onToggleSearch}
+                />
+                <IconButton
+                    icon="fa-solid fa-table-columns"
+                    label={infoPanelOpen ? 'Ẩn thông tin nhóm' : 'Hiện thông tin nhóm'}
+                    aria-pressed={infoPanelOpen}
+                    active={infoPanelOpen}
+                    onClick={onToggleInfoPanel}
+                    className="max-[1100px]:hidden"
+                />
+            </div>
+        </header>
+    );
+};
 
 interface MessageInputProps {
     offline: boolean;

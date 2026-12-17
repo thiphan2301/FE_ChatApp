@@ -75,7 +75,6 @@ export default function GroupChat() {
                         onClose={() => setInfoPanelOpen(false)}
                         onToggleMuted={actions.toggleMuted}
                         onLeave={() => activeId && confirmLeave(activeId)}
-                        onSelectMember={selectMember}
                     />
                 )}
             </div>

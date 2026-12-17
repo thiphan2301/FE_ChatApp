@@ -21,6 +21,7 @@ interface WirePayload {
     f?: string;
     img?: string;
     att?: WireAttachment;
+    t?: string;
 }
 
 export interface DecodedMessagePayload {
@@ -37,6 +38,12 @@ const truncateReplyText = (text: string): string => {
     if (chars.length <= REPLY_PREVIEW_MAX_LENGTH) return normalized;
     return `${chars.slice(0, REPLY_PREVIEW_MAX_LENGTH - 1).join('')}…`;
 };
+
+const containsEmoji = (text: string): boolean =>
+    /[\uD800-\uDBFF][\uDC00-\uDFFF]|[\u2600-\u27BF]/.test(text);
+
+const escapeUnicodeJson = (json: string): string =>
+    json.replace(/[\u0080-\uFFFF]/g, (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
 const isSafeHttpUrl = (url: unknown): url is string =>
     typeof url === 'string' && /^https?:\/\/\S+$/i.test(url.trim());
@@ -86,9 +93,11 @@ export const encodeMessagePayload = (text: string, options?: SendMessageOptions)
     const forwardedFrom = options?.forwardedFrom?.trim();
     const imageUrl = options?.imageUrl?.trim();
     const attachment = options?.attachment;
-    if (!reply && !forwardedFrom && !imageUrl && !attachment) return text;
+    const hasEmoji = containsEmoji(text);
+    if (!reply && !forwardedFrom && !imageUrl && !attachment && !hasEmoji) return text;
 
     const wire: WirePayload = {};
+    if (hasEmoji) wire.t = text;
     if (reply) {
         wire.r = {
             ...(reply.messageId ? { id: reply.messageId } : {}),
@@ -111,8 +120,10 @@ export const encodeMessagePayload = (text: string, options?: SendMessageOptions)
         };
     }
 
-    const header = `${WIRE_PREFIX}${JSON.stringify(wire)}`;
-    return text ? `${header}\n${text}` : header;
+    const serializedWire = JSON.stringify(wire);
+    const header = `${WIRE_PREFIX}${hasEmoji ? escapeUnicodeJson(serializedWire) : serializedWire}`;
+    const body = hasEmoji ? '' : text;
+    return body ? `${header}\n${body}` : header;
 };
 
 export const decodeMessagePayload = (raw: string): DecodedMessagePayload => {
@@ -128,6 +139,7 @@ export const decodeMessagePayload = (raw: string): DecodedMessagePayload => {
         if (typeof parsed !== 'object' || parsed === null) return { text: raw };
 
         const wire = parsed as WirePayload;
+        const text = typeof wire.t === 'string' ? wire.t : body;
         const replyTo =
             wire.r && typeof wire.r.a === 'string'
                 ? {
@@ -141,10 +153,12 @@ export const decodeMessagePayload = (raw: string): DecodedMessagePayload => {
         const imageUrl = isSafeImageUrl(wire.img) ? wire.img.trim() : undefined;
         const attachment = parseAttachment(wire.att);
 
-        if (!replyTo && !forwardedFrom && !imageUrl && !attachment) return { text: raw };
+        if (!replyTo && !forwardedFrom && !imageUrl && !attachment && typeof wire.t !== 'string') {
+            return { text: raw };
+        }
 
         return {
-            text: body,
+            text,
             replyTo,
             forwardedFrom,
             imageUrl,
